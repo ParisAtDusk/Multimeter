@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP MIC333T-E_OT
+D Operational Amplifiers - Op Amps Single, Zero-Drift Op Amp, E Temp
+K
+F https://ww1.microchip.com/downloads/aemDocuments/documents/MSLD/ProductDocuments/DataSheets/MIC333-MIC2333-Data-Sheet-DS20007015.pdf
+$ENDCMP
+#
+#End Doc Library

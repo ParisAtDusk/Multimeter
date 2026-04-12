@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP 7499011121A
+D WE-RJ45LAN Integrated Transformer 10/100BASE-TX, THT, 1x1, Tab-down, with shield tabs, LED L: yellow, LED R: green, -40+85C, for current & voltage mode PHYs
+K
+F https://www.we-online.com/catalog/datasheet/7499011121A.pdf
+$ENDCMP
+#
+#End Doc Library
