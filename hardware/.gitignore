@@ -1,3 +1,4 @@
 GERBERS
-multimeter-backups
+*backups
 fp-info-cache
+.history

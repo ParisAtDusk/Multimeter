@@ -2378,6 +2378,170 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Switch:SW_Push"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "SW"
+				(at 1.27 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(property "Value" "SW_Push"
+				(at 0 -1.524 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Push button switch, generic, two pins"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "switch normally-open pushbutton push-button"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "SW_Push_0_1"
+				(circle
+					(center -2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 1.27) (xy 0 3.048)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 2.54 1.27) (xy -2.54 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 2.54)
+					(name "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 0 180)
+					(length 2.54)
+					(name "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "W55RP20:W55RP20"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -3808,6 +3972,12 @@
 		(uuid "15ac58db-718c-4b71-b46a-04bb2d5f5e7f")
 	)
 	(junction
+		(at 345.44 38.1)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "17bae0c5-1f2f-408a-b4f6-895a694c0b0d")
+	)
+	(junction
 		(at 345.44 26.67)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3904,6 +4074,12 @@
 		(uuid "57549524-4d98-449d-944f-4ff6407ee431")
 	)
 	(junction
+		(at 328.93 26.67)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "59f04ea3-3bb0-42e9-95b7-95cf6984b21b")
+	)
+	(junction
 		(at 71.12 68.58)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3944,6 +4120,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "6a2e38f0-84dd-45d4-ad00-d4124c5e8fab")
+	)
+	(junction
+		(at 356.87 26.67)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "6dddd1eb-0472-44d8-8c4e-86124fc9a672")
 	)
 	(junction
 		(at 120.65 252.73)
@@ -4307,6 +4489,16 @@
 	)
 	(wire
 		(pts
+			(xy 356.87 26.67) (xy 361.95 26.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0855aa9a-f53b-4874-91d1-f9edc895f85b")
+	)
+	(wire
+		(pts
 			(xy 115.57 252.73) (xy 120.65 252.73)
 		)
 		(stroke
@@ -4564,6 +4756,16 @@
 			(type default)
 		)
 		(uuid "18e9b887-814f-4cc3-b21a-5c7900d72399")
+	)
+	(wire
+		(pts
+			(xy 345.44 38.1) (xy 347.98 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1a00d1ea-514e-4e79-8f0b-d53b6d63ea1d")
 	)
 	(wire
 		(pts
@@ -5107,6 +5309,16 @@
 	)
 	(wire
 		(pts
+			(xy 334.01 38.1) (xy 328.93 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "45f4401f-1c68-44c0-b145-d589707a25cb")
+	)
+	(wire
+		(pts
 			(xy 161.29 33.02) (xy 161.29 35.56)
 		)
 		(stroke
@@ -5354,6 +5566,16 @@
 			(type default)
 		)
 		(uuid "5916c76f-0400-4e7c-816a-5642f676cad5")
+	)
+	(wire
+		(pts
+			(xy 355.6 38.1) (xy 356.87 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5b5a8f79-c73a-454c-9aaa-fb031fd8c806")
 	)
 	(wire
 		(pts
@@ -5637,6 +5859,16 @@
 	)
 	(wire
 		(pts
+			(xy 322.58 26.67) (xy 328.93 26.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "754df00e-00d2-4b04-96e6-c9c4e5ec7fff")
+	)
+	(wire
+		(pts
 			(xy 163.83 137.16) (xy 163.83 135.89)
 		)
 		(stroke
@@ -5684,6 +5916,16 @@
 			(type default)
 		)
 		(uuid "7a1fe9d4-c3bc-4518-9e02-38191bc36d8f")
+	)
+	(wire
+		(pts
+			(xy 345.44 38.1) (xy 345.44 26.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7a7bbb16-8a45-43c3-ab7a-17d2b57dbd48")
 	)
 	(wire
 		(pts
@@ -5764,6 +6006,16 @@
 			(type default)
 		)
 		(uuid "7e0ef7e0-bfab-487a-9b4e-0e0027b0f14a")
+	)
+	(wire
+		(pts
+			(xy 328.93 38.1) (xy 328.93 26.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7ebd2b4d-4902-4c9c-adc8-97f38d3f0328")
 	)
 	(wire
 		(pts
@@ -5894,6 +6146,16 @@
 			(type default)
 		)
 		(uuid "84d08ed7-2a9c-4ca8-bcc5-7528f263782d")
+	)
+	(wire
+		(pts
+			(xy 356.87 38.1) (xy 356.87 26.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8500646e-c5a3-4ade-ae45-3f537c2790b2")
 	)
 	(wire
 		(pts
@@ -6737,7 +6999,7 @@
 	)
 	(wire
 		(pts
-			(xy 355.6 26.67) (xy 361.95 26.67)
+			(xy 355.6 26.67) (xy 356.87 26.67)
 		)
 		(stroke
 			(width 0)
@@ -7634,6 +7896,16 @@
 			(type default)
 		)
 		(uuid "fc439fd9-5e29-4d06-830a-27beefff3c18")
+	)
+	(wire
+		(pts
+			(xy 344.17 38.1) (xy 345.44 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fc5528bb-29da-4bc7-a7b3-3b465004b3cb")
 	)
 	(wire
 		(pts
@@ -11037,7 +11309,7 @@
 		(uuid "b455f271-b86b-4b7e-8fa5-b162abfefa5d")
 	)
 	(label "GND"
-		(at 328.93 26.67 0)
+		(at 322.58 26.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -13689,7 +13961,7 @@
 				)
 			)
 		)
-		(property "Value" "0R"
+		(property "Value" "1k"
 			(at 351.79 30.48 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14068,6 +14340,86 @@
 			(project "multimeter"
 				(path "/d4778974-3b46-438c-859b-0a574914c3ba/ea4009b1-8932-4875-9b74-2b5958d7bac1"
 					(reference "C44")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 351.79 38.1 90)
+		(mirror x)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "48e76688-90b0-4e47-becf-0cc741e5d261")
+		(property "Reference" "C179"
+			(at 351.79 45.72 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100n"
+			(at 351.79 43.18 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 355.6 39.0652 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 351.79 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 351.79 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "8ecf1dec-bed5-43bd-a33f-ec16e9d6e913")
+		)
+		(pin "1"
+			(uuid "b1e19b14-0ef5-467f-89c3-ba404130b847")
+		)
+		(instances
+			(project "multimeter"
+				(path "/d4778974-3b46-438c-859b-0a574914c3ba/ea4009b1-8932-4875-9b74-2b5958d7bac1"
+					(reference "C179")
 					(unit 1)
 				)
 			)
@@ -17110,6 +17462,85 @@
 			(project "multimeter"
 				(path "/d4778974-3b46-438c-859b-0a574914c3ba/ea4009b1-8932-4875-9b74-2b5958d7bac1"
 					(reference "C163")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Switch:SW_Push")
+		(at 339.09 38.1 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "bed1b26d-5448-40c3-81f0-f76519909a84")
+		(property "Reference" "SW1"
+			(at 338.836 42.418 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "SW_Push"
+			(at 338.836 44.958 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Button_Switch_SMD:SW_SPST_CK_RS282G05A3"
+			(at 339.09 33.02 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 339.09 33.02 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Push button switch, generic, two pins"
+			(at 339.09 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "040fa929-0fb6-41dd-9be1-1154fbd3a1cc")
+		)
+		(pin "1"
+			(uuid "218f57bf-47e9-4b4b-8654-5b2900725923")
+		)
+		(instances
+			(project "multimeter"
+				(path "/d4778974-3b46-438c-859b-0a574914c3ba/ea4009b1-8932-4875-9b74-2b5958d7bac1"
+					(reference "SW1")
 					(unit 1)
 				)
 			)

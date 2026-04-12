@@ -115,7 +115,11 @@
           ""
         ],
         [
-          "clearance|225581486|131782222|24de72b7-021e-4980-bd4b-2080280440b3|49bbd0bb-8023-4b5f-a89b-665067f9c2d4",
+          "clearance|225581486|131757222|24de72b7-021e-4980-bd4b-2080280440b3|49bbd0bb-8023-4b5f-a89b-665067f9c2d4",
+          ""
+        ],
+        [
+          "clearance|237207247|110287263|3526a257-561c-439a-965a-51580740cbf6|7ab84aa1-ca9e-4699-8c90-9d5b9db1024d",
           ""
         ],
         [
@@ -123,11 +127,59 @@
           ""
         ],
         [
+          "clearance|237575997|110768513|b2e98790-7e69-4cbd-9297-fb1eda3b4528|bd07ea0d-6271-45db-98b0-3d83c07cc482",
+          ""
+        ],
+        [
+          "clearance|237575997|110768513|b2e98790-7e69-4cbd-9297-fb1eda3b4528|be6db51c-43b1-4553-98b5-24c3c1f3d41a",
+          ""
+        ],
+        [
+          "clearance|237650997|109891013|031b4bcd-4d45-43f2-9715-1d70cecbf802|bd07ea0d-6271-45db-98b0-3d83c07cc482",
+          ""
+        ],
+        [
+          "clearance|237650997|110518513|34862bc6-3cab-4db9-a062-c76ab441289a|931130c3-026a-4e70-9801-a1cadf309352",
+          ""
+        ],
+        [
+          "clearance|237650997|110518513|34862bc6-3cab-4db9-a062-c76ab441289a|a4a71817-fd0c-4fdd-bbee-4250e9693677",
+          ""
+        ],
+        [
+          "clearance|237650997|110518513|34862bc6-3cab-4db9-a062-c76ab441289a|bd07ea0d-6271-45db-98b0-3d83c07cc482",
+          ""
+        ],
+        [
+          "clearance|237650997|110518513|34862bc6-3cab-4db9-a062-c76ab441289a|d11af66e-5e1c-49b5-9b13-70640dfa0ff9",
+          ""
+        ],
+        [
           "clearance|237725997|110287263|b2e98790-7e69-4cbd-9297-fb1eda3b4528|a72f6647-be90-4440-8826-1c1935e96468",
           ""
         ],
         [
-          "clearance|238188497|108743513|18288796-7d5b-4c17-9877-a6d3fea7f5bb|7cae34e0-7092-4555-a9a7-090b800fd625",
+          "clearance|237773497|109768513|7cae34e0-7092-4555-a9a7-090b800fd625|bd07ea0d-6271-45db-98b0-3d83c07cc482",
+          ""
+        ],
+        [
+          "clearance|237829747|111177264|270cad6d-1a8f-428f-a88c-38f47fa664b8|34862bc6-3cab-4db9-a062-c76ab441289a",
+          ""
+        ],
+        [
+          "clearance|237829747|111471971|4ff39f26-94af-4c7f-b0d2-a2578d89529d|b2e98790-7e69-4cbd-9297-fb1eda3b4528",
+          ""
+        ],
+        [
+          "clearance|237898497|109643513|65bf5887-9644-470b-83f0-3e853fa4b2e6|7ab84aa1-ca9e-4699-8c90-9d5b9db1024d",
+          ""
+        ],
+        [
+          "clearance|238188497|108743513|18288796-7d5b-4c17-9877-a6d3fea7f5bb|65bf5887-9644-470b-83f0-3e853fa4b2e6",
+          ""
+        ],
+        [
+          "clearance|238188497|110443513|205ca30d-0b6d-4b0d-a495-91015f978cd9|65bf5887-9644-470b-83f0-3e853fa4b2e6",
           ""
         ],
         [
@@ -1816,12 +1868,120 @@
           "label": "Datasheet",
           "name": "Datasheet",
           "show": true
+        },
+        {
+          "group_by": false,
+          "label": "Height",
+          "name": "Height",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "MANUFACTURER",
+          "name": "MANUFACTURER",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "MAXIMUM_PACKAGE_HEIGHT",
+          "name": "MAXIMUM_PACKAGE_HEIGHT",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Manufacturer_Name",
+          "name": "Manufacturer_Name",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Manufacturer_Part_Number",
+          "name": "Manufacturer_Part_Number",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Mouser Part Number",
+          "name": "Mouser Part Number",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Mouser Price/Stock",
+          "name": "Mouser Price/Stock",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "PARTREV",
+          "name": "PARTREV",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "PART_REV",
+          "name": "PART_REV",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "STANDARD",
+          "name": "STANDARD",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Device",
+          "name": "Sim.Device",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Pins",
+          "name": "Sim.Pins",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "TME Electronic Components Part Number",
+          "name": "TME Electronic Components Part Number",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "TME Electronic Components Price/Stock",
+          "name": "TME Electronic Components Price/Stock",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "VERIFIER",
+          "name": "VERIFIER",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "CREATOR",
+          "name": "CREATOR",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Description",
+          "name": "Description",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "#",
+          "name": "${ITEM_NUMBER}",
+          "show": false
         }
       ],
       "filter_string": "",
       "group_symbols": true,
       "include_excluded_from_bom": true,
-      "name": "Default Editing",
+      "name": "",
       "sort_asc": true,
       "sort_field": "Reference"
     },
@@ -1874,7 +2034,7 @@
         "uuid": "d4778974-3b46-438c-859b-0a574914c3ba"
       }
     ],
-    "used_designators": "",
+    "used_designators": "C179,SW1",
     "variants": []
   },
   "sheets": [
