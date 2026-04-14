@@ -1,9 +1,0 @@
-EESchema-DOCLIB  Version 2.0
-#
-$CMP PLA171P
-D Relay SSR 50mA 1.4V DC-IN 0.1A 800V 6-Pin FPAK
-K
-F http://www.ixysic.com/home/pdfs.nsf/www/PLA171.pdf/$file/PLA171.pdf
-$ENDCMP
-#
-#End Doc Library
