@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP MCP23S08-E_SS
+D 8-bit Input/Output Expander, SPI
+K
+F https://datasheet.datasheetarchive.com/originals/distributors/Datasheets-19/DSA-360802.pdf
+$ENDCMP
+#
+#End Doc Library

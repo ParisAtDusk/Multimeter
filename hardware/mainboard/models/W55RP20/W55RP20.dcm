@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP W55RP20
+D Ethernet ICs W55RP20 microcontroller, Dual ARM Cortex-M0+ a. 133MHz, 2MByte Flash memory on-chip, 264kB on-chip SRAM in six independent banks, DMA controller
+K
+F https://docs.wiznet.io/img/products/w55rp20/W55RP20_ds_v100e.pdf
+$ENDCMP
+#
+#End Doc Library

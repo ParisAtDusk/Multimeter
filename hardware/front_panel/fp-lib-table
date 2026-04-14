@@ -1,0 +1,5 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "788AS") (type "KiCad") (uri "${KIPRJMOD}/Models/788AS/788AS.pretty") (options "") (descr ""))
+	(lib (name "MCP23S08") (type "KiCad") (uri "${KIPRJMOD}/Models/MCP23S08") (options "") (descr ""))
+)

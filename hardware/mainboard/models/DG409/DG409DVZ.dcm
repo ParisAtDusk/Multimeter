@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP DG409DVZ
+D The DG408 Single 8-Channel, and DG409 Differential 4-Channel monolithic CMOS analog multiplexers are drop-in replacements for the popular DG508A and DG509A series devices. They each include an array of eight analog switches, a TTL/CMOS compatible digital decode circuit for channel selection, a voltage reference for logic thresholds and an ENABLE input for device selection when several multiplexers are present. The DG408 and DG409 feature lower signal ON resistance (
+K
+F https://www.renesas.com/en-us/www/doc/datasheet/dg408-09.pdf
+$ENDCMP
+#
+#End Doc Library
