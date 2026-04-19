@@ -6088,6 +6088,170 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Switch:SW_Push"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "SW"
+				(at 1.27 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(property "Value" "SW_Push"
+				(at 0 -1.524 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Push button switch, generic, two pins"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "switch normally-open pushbutton push-button"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "SW_Push_0_1"
+				(circle
+					(center -2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 1.27) (xy 0 3.048)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 2.54 1.27) (xy -2.54 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 2.54)
+					(name "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 0 180)
+					(length 2.54)
+					(name "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(junction
 		(at 109.22 62.23)
@@ -7043,6 +7207,122 @@
 				)
 				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/deedf37a-aad5-4830-a70c-5ec2660c2ef6"
 					(reference "C5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Switch:SW_Push")
+		(at 111.76 135.89 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "8714d61b-4f15-47a4-85bd-7c86054e5143")
+		(property "Reference" "SW1"
+			(at 111.76 128.27 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "SW_Push"
+			(at 111.76 130.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Button_Switch_THT:SW_PUSH-12mm"
+			(at 111.76 130.81 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 130.81 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Push button switch, generic, two pins"
+			(at 111.76 135.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "6a11ebca-fe5e-49fe-8a62-629c7e965e1b")
+		)
+		(pin "1"
+			(uuid "3f1af3d5-0ac6-4ff8-8969-754291437c08")
+		)
+		(instances
+			(project "front_panel"
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/014e7927-0450-45ca-ba33-e613e2304cad"
+					(reference "SW2")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/0ef0aee1-20d1-4c52-9779-4712de7ea314"
+					(reference "SW1")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/50783191-556d-442f-8d9b-9667f45f51ef"
+					(reference "SW10")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/5c0ca2ac-a3ba-48fe-986d-d444d7bbf9e8"
+					(reference "SW6")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/6b62af62-61ff-4af5-b4f0-26b6b3330a0a"
+					(reference "SW7")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/6c19c146-5c30-4632-a9f9-a29bcbe5653a"
+					(reference "SW5")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/8186735b-2b76-493f-a86c-7c73168d9c54"
+					(reference "SW4")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/9ea6d7a4-707b-426a-ae89-a1a50b1cae20"
+					(reference "SW8")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/add97080-0fe4-4843-b65f-64fdb8c2b3a5"
+					(reference "SW9")
+					(unit 1)
+				)
+				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065/deedf37a-aad5-4830-a70c-5ec2660c2ef6"
+					(reference "SW3")
 					(unit 1)
 				)
 			)

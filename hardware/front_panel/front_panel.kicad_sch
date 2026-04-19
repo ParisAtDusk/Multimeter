@@ -3300,7 +3300,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "0a9e7512-089e-4ec6-b7f1-41f910a2d8fb")
 		(property "Reference" "J3"
 			(at 34.798 20.574 0)
@@ -4791,7 +4791,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "d12ebe28-54cf-469c-bd86-e38212798414")
 		(property "Reference" "J8"
 			(at 118.872 20.574 0)
