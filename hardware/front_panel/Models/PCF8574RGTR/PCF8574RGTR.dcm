@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP PCF8574RGTR
+D Remote 8-Bit I/O Expander for I2C-Bus
+K
+F http://www.ti.com/lit/ds/symlink/pcf8574.pdf
+$ENDCMP
+#
+#End Doc Library

@@ -2,4 +2,5 @@
 	(version 7)
 	(lib (name "788AS_Library") (type "KiCad") (uri "${KIPRJMOD}/Models/788AS/788AS_Library.kicad_sym") (options "") (descr ""))
 	(lib (name "MCP23S08-E_SS") (type "KiCad") (uri "${KIPRJMOD}/Models/MCP23S08/MCP23S08-E_SS.kicad_sym") (options "") (descr ""))
+	(lib (name "PCF8574RGTR") (type "KiCad") (uri "${KIPRJMOD}/Models/PCF8574RGTR/PCF8574RGTR.kicad_sym") (options "") (descr ""))
 )

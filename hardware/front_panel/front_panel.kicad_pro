@@ -50,10 +50,16 @@
         "silk_text_thickness": 0.1,
         "silk_text_upright": false,
         "zones": {
-          "min_clearance": 0.5
+          "min_clearance": 0.2
         }
       },
-      "diff_pair_dimensions": [],
+      "diff_pair_dimensions": [
+        {
+          "gap": 0.0,
+          "via_gap": 0.0,
+          "width": 0.0
+        }
+      ],
       "drc_exclusions": [],
       "meta": {
         "version": 2
@@ -187,7 +193,13 @@
           "td_width_to_size_filter_ratio": 0.9
         }
       ],
-      "track_widths": [],
+      "track_widths": [
+        0.0,
+        0.2,
+        0.3,
+        0.4,
+        0.5
+      ],
       "tuning_pattern_settings": {
         "diff_pair_defaults": {
           "corner_radius_percentage": 80,
@@ -214,7 +226,16 @@
           "spacing": 0.6
         }
       },
-      "via_dimensions": [],
+      "via_dimensions": [
+        {
+          "diameter": 0.0,
+          "drill": 0.0
+        },
+        {
+          "diameter": 0.7,
+          "drill": 0.3
+        }
+      ],
       "zones_allow_external_fillets": false
     },
     "ipc2581": {
@@ -632,7 +653,7 @@
         "uuid": "c26f95e3-a48c-4782-b6c5-4a46abf3c065"
       }
     ],
-    "used_designators": "U1-32,IC1-2,J1-16,R1-23,C1-32,FB1-13,SW1-10",
+    "used_designators": "U1-32,IC1-2,J1-16,TP1-4,R1-23,D1-4,C1-32,FB1-13,SW1-10",
     "variants": []
   },
   "sheets": [
@@ -641,44 +662,16 @@
       "Root"
     ],
     [
-      "0ef0aee1-20d1-4c52-9779-4712de7ea314",
+      "2a418007-80a3-422d-9dd5-7867e33ace41",
       "Disp_1"
     ],
     [
-      "014e7927-0450-45ca-ba33-e613e2304cad",
+      "624ff357-1bd6-45a4-92b1-f863fcebc5d4",
       "Disp_2"
     ],
     [
-      "deedf37a-aad5-4830-a70c-5ec2660c2ef6",
-      "Disp_3"
-    ],
-    [
-      "8186735b-2b76-493f-a86c-7c73168d9c54",
-      "Disp_4"
-    ],
-    [
-      "6c19c146-5c30-4632-a9f9-a29bcbe5653a",
-      "Disp_5"
-    ],
-    [
-      "5c0ca2ac-a3ba-48fe-986d-d444d7bbf9e8",
-      "Disp_6"
-    ],
-    [
-      "6b62af62-61ff-4af5-b4f0-26b6b3330a0a",
-      "Disp_7"
-    ],
-    [
-      "9ea6d7a4-707b-426a-ae89-a1a50b1cae20",
-      "Disp_8"
-    ],
-    [
-      "add97080-0fe4-4843-b65f-64fdb8c2b3a5",
-      "Disp_9"
-    ],
-    [
-      "50783191-556d-442f-8d9b-9667f45f51ef",
-      "Disp_10"
+      "5fa6302d-64d8-471e-87d5-3282e4e34851",
+      "Module"
     ]
   ],
   "text_variables": {},

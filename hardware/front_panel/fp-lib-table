@@ -2,4 +2,5 @@
 	(version 7)
 	(lib (name "788AS") (type "KiCad") (uri "${KIPRJMOD}/Models/788AS/788AS.pretty") (options "") (descr ""))
 	(lib (name "MCP23S08") (type "KiCad") (uri "${KIPRJMOD}/Models/MCP23S08") (options "") (descr ""))
+	(lib (name "PCF8574RGTR") (type "KiCad") (uri "${KIPRJMOD}/Models/PCF8574RGTR") (options "") (descr ""))
 )
