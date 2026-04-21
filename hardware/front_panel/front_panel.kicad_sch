@@ -44,7 +44,7 @@
 			)
 		)
 		(instances
-			(project "front_panel"
+			(project "front_panel_long"
 				(path "/c26f95e3-a48c-4782-b6c5-4a46abf3c065"
 					(page "4")
 				)
