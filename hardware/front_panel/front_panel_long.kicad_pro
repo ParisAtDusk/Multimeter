@@ -493,7 +493,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "front_panel.kicad_pro",
+    "filename": "front_panel_long.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -648,8 +648,8 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "front_panel.kicad_sch",
-        "name": "Root",
+        "filename": "front_panel_long.kicad_sch",
+        "name": "front_panel_long",
         "uuid": "c26f95e3-a48c-4782-b6c5-4a46abf3c065"
       }
     ],
@@ -659,19 +659,47 @@
   "sheets": [
     [
       "c26f95e3-a48c-4782-b6c5-4a46abf3c065",
-      "Root"
+      "front_panel_long"
     ],
     [
-      "2a418007-80a3-422d-9dd5-7867e33ace41",
+      "398c35fa-d7a7-49ef-bd1b-1468f9775138",
       "Disp_1"
     ],
     [
-      "624ff357-1bd6-45a4-92b1-f863fcebc5d4",
+      "68fc3e1c-5da5-46cc-84b9-29eb92ea3261",
       "Disp_2"
     ],
     [
-      "5fa6302d-64d8-471e-87d5-3282e4e34851",
-      "Module"
+      "cd5765d4-3c26-40b0-b2a0-2484f0d8d2ce",
+      "Disp_3"
+    ],
+    [
+      "dc915b30-ae1e-449c-89d6-0323f8bd26fb",
+      "Disp_4"
+    ],
+    [
+      "f669296d-f49f-4378-aff0-a8fb829dd2e6",
+      "Disp_5"
+    ],
+    [
+      "7c29f79a-dc98-4686-885e-4db88306b880",
+      "Disp_6"
+    ],
+    [
+      "851dac2e-c00e-4d55-8b56-3423f600a73d",
+      "Disp_7"
+    ],
+    [
+      "a6cd8955-13ac-4c02-8797-128425112602",
+      "Disp_8"
+    ],
+    [
+      "7d37249e-87ee-4932-bc37-39431983a65a",
+      "Disp_9"
+    ],
+    [
+      "1cce4dd7-d7c6-4051-9f44-cab26040b867",
+      "Disp_10"
     ]
   ],
   "text_variables": {},
