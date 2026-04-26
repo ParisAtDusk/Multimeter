@@ -8,10 +8,16 @@ set(PICO_SDK_PATH "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/pico-sdk"
 
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
 
+set(FREERTOS_KERNEL_PATH "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/freertos-kernel"
+    CACHE PATH "Path to FreeRTOS Kernel")
+
+
+include(${FREERTOS_KERNEL_PATH}/portable/ThirdParty/GCC/RP2040/FreeRTOS_Kernel_import.cmake)
+
 # ---------------------------------------------------------------------------
 # Project declaration
 # ---------------------------------------------------------------------------
-project(led_matrix_counter
+project(Multimeter
     VERSION 1.0.0
     LANGUAGES C CXX ASM
 )
@@ -32,21 +38,29 @@ add_subdirectory(drivers/rp2040_spi)
 # ---------------------------------------------------------------------------
 # Application target
 # ---------------------------------------------------------------------------
-add_executable(led_matrix_counter
+add_executable(${PROJECT_NAME}
     application/src/main.c
 )
 
-target_link_libraries(led_matrix_counter
+target_include_directories(${PROJECT_NAME}
+    PRIVATE
+        application/include
+)
+
+
+target_link_libraries(${PROJECT_NAME}
     PRIVATE
         max7219
         rp2040_spi
         pico_stdlib
         hardware_spi
+        FreeRTOS-Kernel
+        FreeRTOS-Kernel-Heap4
 )
 
 # Enable USB and/or UART stdio (choose one or both as needed)
-pico_enable_stdio_usb(led_matrix_counter  0)
-pico_enable_stdio_uart(led_matrix_counter 0)
+pico_enable_stdio_usb(${PROJECT_NAME}  0)
+pico_enable_stdio_uart(${PROJECT_NAME} 0)
 
 # Generate .uf2, .bin, .hex, .map, .dis outputs
-pico_add_extra_outputs(led_matrix_counter)
+pico_add_extra_outputs(${PROJECT_NAME})
