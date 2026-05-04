@@ -11,11 +11,9 @@ cd "$BUILD_DIR"
 
 echo "==> Configuring..."
 cmake .. \
-  -DPICO_BOARD=pico \
-  -DPICO_SDK_FETCH_FROM_GIT=OFF \
-  -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+  -DPICO_BOARD=pico
 
 echo "==> Building..."
 make -j"$(nproc)"
 
-echo "==> Done. UF2 is at: $BUILD_DIR/led_matrix_counter.uf2"
+echo "==> Done. UF2 is at: $BUILD_DIR/{project_name}.uf2"
