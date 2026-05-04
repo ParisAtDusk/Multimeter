@@ -19,9 +19,6 @@ void rp2040_spi_init(const rp2040_spi_config_t *config)
 {
     spi_inst_t *spi = get_spi_inst(config);
 
-    /* Initialise the SPI peripheral at the requested baud rate.
-     * spi_init() returns the actual frequency set; we discard it here
-     * because minor rounding by the hardware is acceptable.               */
     spi_init(spi, config->clock_hz);
 
     /* MAX7219 requires SPI mode 0: CPOL=0, CPHA=0, MSB first, 8-bit.    */
@@ -34,10 +31,9 @@ void rp2040_spi_init(const rp2040_spi_config_t *config)
     /* Assign SPI function to SCK and MOSI pins.                          */
     gpio_set_function(config->pin_sck,  GPIO_FUNC_SPI);
     gpio_set_function(config->pin_mosi, GPIO_FUNC_SPI);
+    gpio_set_function(config->pin_miso, GPIO_FUNC_SPI);
 
-    /* CS is driven manually as a GPIO so we have explicit control over
-     * the latch pulse timing required by the MAX7219.                    */
-    gpio_init(config->pin_cs);
+  gpio_init(config->pin_cs);
     gpio_set_dir(config->pin_cs, GPIO_OUT);
     gpio_put(config->pin_cs, 1);   /* de-asserted / idle high */
 }
@@ -50,9 +46,17 @@ void rp2040_spi_transfer(const uint8_t *data, size_t len, void *user_ctx)
 {
     const rp2040_spi_config_t *cfg = (const rp2040_spi_config_t *)user_ctx;
     spi_inst_t *spi = get_spi_inst(cfg);
-
-    /* spi_write_blocking blocks until all bytes have been shifted out.   */
     spi_write_blocking(spi, data, len);
+}
+
+void rp2040_spi_transfer_full_duplex(const uint8_t *tx,
+                                     uint8_t *rx,
+                                     size_t len,
+                                     const rp2040_spi_config_t *cfg)
+{
+    spi_inst_t *spi = get_spi_inst(cfg);
+
+    spi_write_read_blocking(spi, tx, rx, len);
 }
 
 void rp2040_spi_cs_assert(void *user_ctx)

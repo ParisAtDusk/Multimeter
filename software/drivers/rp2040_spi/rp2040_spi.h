@@ -23,6 +23,7 @@ typedef struct {
     size_t          spi_inst_index; /* 0 = spi0, 1 = spi1              */
     size_t          pin_sck;        /* GPIO for SPI clock               */
     size_t          pin_mosi;       /* GPIO for SPI MOSI                */
+    size_t          pin_miso; 
     size_t          pin_cs;         /* GPIO for chip-select (active-low) */
     size_t          clock_hz;       /* SPI baud rate in Hz              */
 } rp2040_spi_config_t;
