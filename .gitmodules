@@ -1,3 +1,9 @@
 [submodule "software/lib/scpi-parser"]
 	path = software/lib/scpi-parser
-	url = https://github.com/j123b567/scpi-parser.git
+  url = https://github.com/j123b567/scpi-parser.git
+[submodule "software/toolchain/freertos-kernel"]
+  path = software/toolchain/freertos-kernel
+  url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
+[submodule "software/toolchain/pico-sdk"]
+  path = software/toolchain/pico-sdk
+  url = https://github.com/raspberrypi/pico-sdk.git
