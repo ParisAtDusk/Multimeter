@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stdarg.h>
 #include "hal.h"
 #include "max7219.h"
 #include "rp2040_spi.h"
@@ -28,7 +30,8 @@ void platform_init(void)
         sleep_ms(10);
         usb_wait += 10;
     }
-
+    
+    platform_buttons_init();
     rp2040_spi_init(&spi_cfg);
     max7219_hal_t hal = rp2040_spi_get_hal(&spi_cfg);
     max7219_set_font(&g_display, MAX7219_FONT_5X7);
@@ -36,9 +39,53 @@ void platform_init(void)
     max7219_set_brightness(&g_display, 0x01);
 }
 
-void platform_display(uint32_t value_uv)
-{
-    max7219_printf(&g_display, MAX7219_ALIGN_RIGHT,
-                   "%lu.%04lumV", value_uv / 10000u, value_uv % 10000u);
+#warning "bool platform_scpi_receive(char *buf, size_t len, uint32_t timeout_ms) not implemented"
+bool platform_scpi_receive(char *buf, size_t len, uint32_t timeout_ms){
+  
+  /* TODO: Implement receivers */
+}
+
+
+void platform_log(const char *fmt, ...) {
+    va_list args;
+    printf("[LOG] ");
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+    printf("\n");
+}
+
+void platform_debug(const char *fmt, ...) {
+    va_list args;
+    printf("[DEBUG] ");
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+    printf("\n");
+}
+
+void platform_display_printf(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    max7219_printf(&g_display, MAX7219_ALIGN_RIGHT, fmt, args);
+    va_end(args);
     max7219_flush(&g_display);
+}
+
+
+#warning "void platform_buttons_init(void) not implemented"
+void platform_buttons_init(void) {
+    /* TODO: Init I2C expanders */
+}
+
+#warning "void scan_buttons(void) not implemented"
+void scan_buttons(void){
+  /* TODO: Periodically scan button states*/
+}
+
+#warning "bool platform_buttons_get_event(btn_event_t *event) not implemented "
+bool platform_buttons_get_event(btn_event_t *event) {
+    /* TODO: implement reading of buttons */
+    (void)event;
+    return false;
 }

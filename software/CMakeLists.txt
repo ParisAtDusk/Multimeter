@@ -54,6 +54,15 @@ pico_sdk_init()
 add_subdirectory(drivers/max7219)
 add_subdirectory(drivers/rp2040_spi)
 
+file(GLOB SCPI_SOURCES
+    "${CMAKE_SOURCE_DIR}/lib/scpi-parser/libscpi/src/*.c"
+)
+
+add_library(scpi STATIC ${SCPI_SOURCES})
+
+target_include_directories(scpi PUBLIC
+    "${CMAKE_SOURCE_DIR}/lib/scpi-parser/libscpi/inc"
+)
 # ---------------------------------------------------------------------------
 # Application target
 # ---------------------------------------------------------------------------
@@ -76,6 +85,7 @@ target_link_libraries(${PROJECT_NAME}
         hardware_spi
         FreeRTOS-Kernel
         FreeRTOS-Kernel-Heap4
+        scpi
 )
 
 # Enable USB and/or UART stdio
