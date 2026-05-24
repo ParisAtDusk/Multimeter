@@ -45,6 +45,8 @@ if(PLATFORM STREQUAL "pico")
     pico_sdk_init()
 
     add_subdirectory(drivers/max7219)
+    add_subdirectory(drivers/pcf8574)
+    add_subdirectory(drivers/tca9535)
     add_subdirectory(drivers/rp2040_spi)
 
     file(GLOB SCPI_SOURCES "${CMAKE_SOURCE_DIR}/lib/scpi-parser/libscpi/src/*.c")
@@ -57,7 +59,7 @@ if(PLATFORM STREQUAL "pico")
     )
     target_include_directories(${PROJECT_NAME} PRIVATE application/include)
     target_link_libraries(${PROJECT_NAME} PRIVATE
-        max7219 rp2040_spi pico_stdlib hardware_spi
+        max7219 rp2040_spi pico_stdlib hardware_spi hardware_i2c pcf8574 tca9535
         FreeRTOS-Kernel FreeRTOS-Kernel-Heap4 scpi
     )
     pico_enable_stdio_usb(${PROJECT_NAME}  1)

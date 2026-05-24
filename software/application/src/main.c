@@ -94,7 +94,7 @@ static void task_counter(void *arg) {
   (void)arg;
   for (;;) {
     g_counter = (g_counter >= COUNTER_MAX) ? 0u : g_counter + 1u;
-    // DEBUG("%lu", g_counter);
+    DEBUG("%lu", g_counter);
     vTaskDelay(pdMS_TO_TICKS(TICK_MS));
   }
 }
@@ -153,9 +153,10 @@ int main(void) {
 
   xTaskCreate(task_display, "display", 512, NULL, 2, NULL);
   xTaskCreate(task_counter, "counter", 256, NULL, 1, NULL);
-  xTaskCreate(task_scpi, "scpi", 1024, NULL, 3, NULL);
-  xTaskCreate(task_update_state, "update_state", 128, NULL, 3, NULL);
+  // xTaskCreate(task_scpi, "scpi", 1024, NULL, 3, NULL);
+  xTaskCreate(task_update_state, "update_state", 512, NULL, 3, NULL);
   xTaskCreate(task_scan_buttons, "scan_btns", 256, NULL, 3, NULL);
+  LOG("Started");
   LOG("Free heap before scheduler: %u\n", xPortGetFreeHeapSize());
   vTaskStartScheduler();
   return 0;

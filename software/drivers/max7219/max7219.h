@@ -1,49 +1,48 @@
 #ifndef MAX7219_H
 #define MAX7219_H
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Number of daisy-chained MAX7219 devices */
-#define MAX7219_NUM_DEVICES     8
-#define MAX7219_MATRIX_SIZE     8   /* rows / cols per device */
+#define MAX7219_NUM_DEVICES 10
+#define MAX7219_MATRIX_SIZE 8 /* rows / cols per device */
 
 /* MAX7219 register addresses */
-#define MAX7219_REG_NOOP        0x00
-#define MAX7219_REG_DIGIT0      0x01
-#define MAX7219_REG_DIGIT1      0x02
-#define MAX7219_REG_DIGIT2      0x03
-#define MAX7219_REG_DIGIT3      0x04
-#define MAX7219_REG_DIGIT4      0x05
-#define MAX7219_REG_DIGIT5      0x06
-#define MAX7219_REG_DIGIT6      0x07
-#define MAX7219_REG_DIGIT7      0x08
+#define MAX7219_REG_NOOP 0x00
+#define MAX7219_REG_DIGIT0 0x01
+#define MAX7219_REG_DIGIT1 0x02
+#define MAX7219_REG_DIGIT2 0x03
+#define MAX7219_REG_DIGIT3 0x04
+#define MAX7219_REG_DIGIT4 0x05
+#define MAX7219_REG_DIGIT5 0x06
+#define MAX7219_REG_DIGIT6 0x07
+#define MAX7219_REG_DIGIT7 0x08
 #define MAX7219_REG_DECODE_MODE 0x09
-#define MAX7219_REG_INTENSITY   0x0A
-#define MAX7219_REG_SCAN_LIMIT  0x0B
-#define MAX7219_REG_SHUTDOWN    0x0C
+#define MAX7219_REG_INTENSITY 0x0A
+#define MAX7219_REG_SCAN_LIMIT 0x0B
+#define MAX7219_REG_SHUTDOWN 0x0C
 #define MAX7219_REG_DISPLAY_TEST 0x0F
 
 /* Brightness range */
-#define MAX7219_BRIGHTNESS_MIN  0x00
-#define MAX7219_BRIGHTNESS_MAX  0x0F
+#define MAX7219_BRIGHTNESS_MIN 0x00
+#define MAX7219_BRIGHTNESS_MAX 0x0F
 
-#define MAX7219_TOTAL_COLS  (MAX7219_NUM_DEVICES * MAX7219_MATRIX_SIZE)
+#define MAX7219_TOTAL_COLS (MAX7219_NUM_DEVICES * MAX7219_MATRIX_SIZE)
 
 typedef enum {
-    MAX7219_ALIGN_LEFT   = 0,
-    MAX7219_ALIGN_RIGHT  = 1,
-    MAX7219_ALIGN_CENTER = 2
+  MAX7219_ALIGN_LEFT = 0,
+  MAX7219_ALIGN_RIGHT = 1,
+  MAX7219_ALIGN_CENTER = 2
 } max7219_align_t;
 
-
 typedef enum {
-    MAX7219_FONT_5X7 = 0,
-    MAX7219_FONT_8X8 = 1,
+  MAX7219_FONT_5X7 = 0,
+  MAX7219_FONT_8X8 = 1,
 } max7219_font_t;
 
 /*
@@ -52,26 +51,26 @@ typedef enum {
  * max7219_init().  The max7219 layer never calls pico-sdk directly.
  */
 typedef struct {
-    /**
-     * Transfer exactly `len` bytes from `data` over SPI.
-     * The implementation must block until all bytes have been shifted out.
-     */
-    void (*spi_transfer)(const uint8_t *data, size_t len, void *user_ctx);
+  /**
+   * Transfer exactly `len` bytes from `data` over SPI.
+   * The implementation must block until all bytes have been shifted out.
+   */
+  void (*spi_transfer)(const uint8_t *data, size_t len, void *user_ctx);
 
-    /** Assert CS low — called before every logical transaction. */
-    void (*cs_assert)(void *user_ctx);
+  /** Assert CS low — called before every logical transaction. */
+  void (*cs_assert)(void *user_ctx);
 
-    /** De-assert CS high — called after every logical transaction. */
-    void (*cs_deassert)(void *user_ctx);
+  /** De-assert CS high — called after every logical transaction. */
+  void (*cs_deassert)(void *user_ctx);
 
-    /** Blocking delay in milliseconds. */
-    void (*delay_ms)(uint32_t ms, void *user_ctx);
+  /** Blocking delay in milliseconds. */
+  void (*delay_ms)(uint32_t ms, void *user_ctx);
 
-    /**
-     * Optional opaque pointer forwarded to every HAL call.
-     * Set to NULL if not needed.
-     */
-    void *user_ctx;
+  /**
+   * Optional opaque pointer forwarded to every HAL call.
+   * Set to NULL if not needed.
+   */
+  void *user_ctx;
 } max7219_hal_t;
 
 /*
@@ -79,18 +78,18 @@ typedef struct {
  * Callers must treat this as opaque; do not access fields directly.
  */
 typedef struct {
-    max7219_hal_t hal;
-    /* Framebuffer: [device_index][row] — device 0 is the last in the chain
-     * (furthest from the MCU), device NUM_DEVICES-1 is closest.            */
-    uint8_t fb[MAX7219_NUM_DEVICES][MAX7219_MATRIX_SIZE];
-    max7219_font_t font;  
+  max7219_hal_t hal;
+  /* Framebuffer: [device_index][row] — device 0 is the last in the chain
+   * (furthest from the MCU), device NUM_DEVICES-1 is closest.            */
+  uint8_t fb[MAX7219_NUM_DEVICES][MAX7219_MATRIX_SIZE];
+  max7219_font_t font;
 } max7219_t;
 
 /* -------------------------------------------------------------------------
  * Public API
  * ---------------------------------------------------------------------- */
 
-void     max7219_set_font      (max7219_t *ctx, max7219_font_t font);
+void max7219_set_font(max7219_t *ctx, max7219_font_t font);
 
 /**
  * Initialise the driver and configure all MAX7219 devices.
@@ -125,8 +124,8 @@ void max7219_set_pixel(max7219_t *ctx, uint8_t x, uint8_t y, uint8_t on);
  *
  * Call max7219_flush() to push the change to hardware.
  */
-void max7219_set_row(max7219_t *ctx, uint8_t device_index,
-                     uint8_t row, uint8_t byte);
+void max7219_set_row(max7219_t *ctx, uint8_t device_index, uint8_t row,
+                     uint8_t byte);
 
 /**
  * Set display brightness for all devices.
@@ -135,7 +134,6 @@ void max7219_set_row(max7219_t *ctx, uint8_t device_index,
  * @param level  0x00 (dimmest) … 0x0F (brightest).
  */
 void max7219_set_brightness(max7219_t *ctx, uint8_t level);
-
 
 /**
  * Push the entire framebuffer to all MAX7219 devices via the daisy-chain
@@ -153,7 +151,7 @@ void max7219_flush(max7219_t *ctx);
  * @param str     Null-terminated ASCII string.
  * @param x_off   Starting column pixel offset (may be negative for scroll).
  */
-void max7219_draw_string   (max7219_t *ctx, const char *str, int16_t x_off);
+void max7219_draw_string(max7219_t *ctx, const char *str, int16_t x_off);
 
 /**
  * Write a string aligned within the display.
@@ -162,9 +160,11 @@ void max7219_draw_string   (max7219_t *ctx, const char *str, int16_t x_off);
  *
  * @param ctx    Driver context.
  * @param str    Null-terminated ASCII string.
- * @param align  MAX7219_ALIGN_LEFT, MAX7219_ALIGN_RIGHT, or MAX7219_ALIGN_CENTER.
+ * @param align  MAX7219_ALIGN_LEFT, MAX7219_ALIGN_RIGHT, or
+ * MAX7219_ALIGN_CENTER.
  */
-void max7219_write_string  (max7219_t *ctx, const char *str, max7219_align_t align);
+void max7219_write_string(max7219_t *ctx, const char *str,
+                          max7219_align_t align);
 
 /**
  * Returns the pixel width of a string using the built-in font.
@@ -173,7 +173,7 @@ void max7219_write_string  (max7219_t *ctx, const char *str, max7219_align_t ali
  * @param str  Null-terminated ASCII string.
  * @return     Width in pixels (columns).
  */
-uint16_t max7219_string_width  (max7219_t *ctx, const char *str);
+uint16_t max7219_string_width(max7219_t *ctx, const char *str);
 
 /**
  * Format a string with snprintf and display it aligned.
@@ -187,7 +187,8 @@ uint16_t max7219_string_width  (max7219_t *ctx, const char *str);
  * @param fmt    printf-style format string.
  * @param ...    Format arguments.
  */
-void max7219_printf(max7219_t *ctx, max7219_align_t align, const char *fmt, ...);
+void max7219_printf(max7219_t *ctx, max7219_align_t align, const char *fmt,
+                    ...);
 
 #ifdef __cplusplus
 }
