@@ -78,8 +78,6 @@ add_custom_target(generate_web_page
     DEPENDS "${WEB_HEADER_OUT}"
 )
 
-# FUCKING W55RP20 WIZNET PORT STARTS HERE ----------------------------------------
-
 add_library(wiznet_ioLibrary STATIC
     ${WIZNET_DIR}/Ethernet/wizchip_conf.c
     ${WIZNET_DIR}/Ethernet/socket.c
