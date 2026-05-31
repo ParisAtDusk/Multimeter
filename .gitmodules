@@ -7,3 +7,6 @@
 [submodule "software/toolchain/pico-sdk"]
   path = software/toolchain/pico-sdk
   url = https://github.com/raspberrypi/pico-sdk.git
+[submodule "software/lib/ioLibrary_Driver"]
+	path = software/lib/ioLibrary_Driver
+	url = https://github.com/Wiznet/ioLibrary_Driver.git

@@ -1,0 +1,53 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define BTN_SCAN_INTERVAL_MS 50u
+#define DISPLAY_REFRESH_RATE_MS 100u
+
+typedef enum {
+  BTN_EVENT_PRESS,
+  BTN_EVENT_LONG_PRESS,
+} btn_event_type_t;
+
+typedef struct {
+  size_t button; /* 0-based: 0=BTN1, 1=BTN2, etc. */
+  btn_event_type_t type;
+} btn_event_t;
+
+typedef enum {
+  DISP_FRAME_MEASUREMENT,
+  DISP_FRAME_MESSAGE,
+  DISP_FRAME_MENU,
+} DisplayFrameType_t;
+
+typedef struct {
+  DisplayFrameType_t type;
+  union {
+    struct {
+      char primary[16];   // "1.2345"
+      char unit[8];       // "mV", "kΩ", "mA"
+      char secondary[16]; // Unused
+    } meas;
+    struct {
+      char msg[20];
+      uint32_t duration_ms; // 0 = keep up to next frame
+    } message;
+    struct {
+      char title[20];
+      char items[4][20];
+      uint8_t selected;
+    } menu;
+  };
+} DisplayFrame_t;
+
+bool io_buttons_get_event(btn_event_t *event);
+bool io_adc_get_sample(int32_t *out);
+void io_adc_notify_ready(void);
+void DisplayFrameEnqueue(DisplayFrame_t *frame);
+void vTaskDisplay(void *arg);
+void vTaskScanButtons(void *arg);
+void vTaskADC(void *arg);
+void ioInit(void);

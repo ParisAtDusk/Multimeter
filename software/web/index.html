@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multimeter</title>
+<style>
+  :root {
+    --bg:             #1a1c1f;
+    --panel:          #22262b;
+    --panel-deep:     #181b1e;
+    --border:         #2e343c;
+    --border-hi:      #3d4550;
+    --accent:         #f0a500;
+    --accent-dim:     #7a5200;
+    --seg-glow:       rgba(240,165,0,0.25);
+    --btn-bg:         #2b3039;
+    --btn-hover:      #363d48;
+    --btn-active-bg:  #f0a500;
+    --btn-active-fg:  #111;
+    --btn-border:     #404a57;
+    --text-dim:       #5a6470;
+    --text-mid:       #8a96a4;
+    --text-hi:        #c8d0da;
+    --red:            #e03030;
+    --green:          #30c060;
+    --radius:         6px;
+    --font:           'Courier New', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: var(--font);
+    color: var(--text-hi);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .meter {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px #111, 0 8px 40px rgba(0,0,0,0.7),
+                inset 0 1px 0 rgba(255,255,255,0.04);
+    width: 460px;
+    padding: 18px;
+    user-select: none;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-size: 11px; letter-spacing: 3px; color: var(--text-dim); text-transform: uppercase; }
+  .brand strong { color: var(--accent); }
+  .conn-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--red); box-shadow: 0 0 6px var(--red);
+    transition: background .3s, box-shadow .3s;
+  }
+  .conn-dot.up { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* ── Layout ── */
+  .body { display: flex; gap: 14px; }
+
+  /* ── Left button column ── */
+  .btn-col {
+    display: flex; flex-direction: column; gap: 6px;
+    width: 116px; flex-shrink: 0;
+  }
+  .section-label {
+    font-size: 9px; letter-spacing: 2px; color: var(--text-dim);
+    text-transform: uppercase; margin-top: 8px; margin-bottom: 2px; padding-left: 2px;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  .fn-btn {
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text-mid);
+    font-family: var(--font);
+    font-size: 11px; letter-spacing: 1px;
+    padding: 9px 10px;
+    text-align: left; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
+    display: flex; align-items: center; gap: 7px;
+    outline: none;
+  }
+  .fn-btn .icon  { font-size: 13px; flex-shrink: 0; }
+  .fn-btn .lbl   { flex: 1; }
+  .fn-btn .utag  {
+    font-size: 9px; color: var(--text-dim);
+    background: var(--panel-deep); border-radius: 3px; padding: 1px 4px; flex-shrink: 0;
+  }
+  .fn-btn:hover { background: var(--btn-hover); border-color: var(--border-hi); color: var(--text-hi); }
+  .fn-btn.active {
+    background: var(--btn-active-bg); border-color: var(--btn-active-bg);
+    color: var(--btn-active-fg); box-shadow: 0 0 12px rgba(240,165,0,0.35);
+  }
+  .fn-btn.active .utag { background: rgba(0,0,0,0.2); color: rgba(0,0,0,0.6); }
+
+  /* ── Range dropdown ── */
+  .range-wrap { position: relative; }
+  .range-btn  { width: 100%; justify-content: space-between; }
+  .range-btn .arrow { font-size: 9px; transition: transform .2s; }
+  .range-btn.open .arrow { transform: rotate(180deg); }
+
+  .range-drop {
+    display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+    background: var(--panel-deep); border: 1px solid var(--border-hi);
+    border-radius: var(--radius); z-index: 10; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .range-drop.open { display: block; }
+  .ropt {
+    padding: 8px 12px; font-family: var(--font); font-size: 11px; color: var(--text-mid);
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    transition: background .12s;
+  }
+  .ropt:hover   { background: var(--btn-hover); color: var(--text-hi); }
+  .ropt.sel     { color: var(--accent); }
+  .ropt .res    { font-size: 9px; color: var(--text-dim); }
+
+  /* ── Right display column ── */
+  .disp-col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+  .mode-banner {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel-deep); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 6px 12px;
+  }
+  .mode-name  { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+  .range-badge {
+    font-size: 10px; color: var(--text-mid); background: var(--btn-bg);
+    border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; letter-spacing: 1px;
+  }
+
+  /* ── Segment display ── */
+  .seg-display {
+    background: var(--panel-deep); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 18px 12px; position: relative; overflow: hidden;
+  }
+  .seg-display::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(to bottom,
+      transparent 0px, transparent 3px, rgba(0,0,0,0.06) 3px, rgba(0,0,0,0.06) 4px);
+  }
+  .seg-row {
+    display: flex; align-items: flex-start; justify-content: flex-end;
+    gap: 4px; position: relative; z-index: 2;
+  }
+  .seg-sign {
+    font-size: 38px; line-height: 1; color: var(--accent);
+    text-shadow: 0 0 10px var(--seg-glow); min-width: 20px;
+    text-align: center; align-self: center;
+  }
+  .seg-num {
+    font-size: 52px; line-height: 1; letter-spacing: 2px; font-weight: bold;
+    color: var(--accent); text-shadow: 0 0 8px var(--seg-glow), 0 0 20px rgba(240,165,0,0.12);
+  }
+  .seg-ol {
+    font-size: 38px; color: var(--red); text-shadow: 0 0 12px rgba(224,48,48,0.5);
+    display: none; align-self: center;
+  }
+  .seg-unit {
+    font-size: 16px; color: var(--accent); letter-spacing: 1px;
+    align-self: flex-end; padding-bottom: 8px; margin-left: 4px;
+    text-shadow: 0 0 8px var(--seg-glow);
+  }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-size: 9px; color: var(--text-dim); letter-spacing: 1px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+<div class="meter">
+
+  <div class="header">
+    <div class="brand"><strong>DMM</strong>&nbsp;·&nbsp;Or an attempt of one...</div>
+    <div class="conn-dot" id="connDot"></div>
+  </div>
+
+  <div class="body">
+
+    <!-- Left: function + range buttons -->
+    <div class="btn-col">
+      <div class="section-label">Function</div>
+
+      <button class="fn-btn active" data-fn="VDC" onclick="onFnBtn(this)">
+        <span class="icon">⎓</span><span class="lbl">Voltage</span><span class="utag">V</span>
+      </button>
+      <button class="fn-btn" data-fn="OHM" onclick="onFnBtn(this)">
+        <span class="icon">Ω</span><span class="lbl">Ohms</span><span class="utag">Ω</span>
+      </button>
+      <button class="fn-btn" data-fn="DIODE" onclick="onFnBtn(this)">
+        <span class="icon">▷|</span><span class="lbl">Diode</span><span class="utag">V</span>
+      </button>
+      <button class="fn-btn" data-fn="ADC" onclick="onFnBtn(this)">
+        <span class="icon">⎓</span><span class="lbl">Current</span><span class="utag">A</span>
+      </button>
+
+      <div class="section-label">Range</div>
+      <div class="range-wrap">
+        <button class="fn-btn range-btn" id="rangeBtn" onclick="toggleRangeDrop(event)">
+          <span class="icon">⇅</span>
+          <span class="lbl" id="rangeBtnLbl">Auto</span>
+          <span class="arrow">▼</span>
+        </button>
+        <div class="range-drop" id="rangeDrop"></div>
+      </div>
+    </div>
+
+    <!-- Right: display -->
+    <div class="disp-col">
+      <div class="mode-banner">
+        <span class="mode-name"  id="modeName">DC VOLTAGE</span>
+        <span class="range-badge" id="rangeBadge">AUTO</span>
+      </div>
+
+      <div class="seg-display">
+        <div class="seg-row">
+          <span class="seg-sign" id="segSign">&nbsp;</span>
+          <span class="seg-num"  id="segNum">——.———</span>
+          <span class="seg-ol"   id="segOL">OL</span>
+          <span class="seg-unit" id="segUnit">V</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /body -->
+
+  <div class="footer">
+    <span id="footerLeft">POLLING /meter.json</span>
+    <span id="footerRight">—</span>
+  </div>
+
+</div><!-- /meter -->
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+ *  CONFIGURATION
+ * ═══════════════════════════════════════════════════════════════════════
+ *  POLL_URL  – GET endpoint; device updates this buffer every ~1 s via
+ *              reg_httpServer_webContent().
+ *              Expected JSON: { "v": 3.142, "unit": "V", "ol": false,
+ *                               "range": 1 }
+ *              "ol"    – overload flag (optional, default false)
+ *              "range" – active range index (optional; used when AUTO is
+ *                        set from the firmware side)
+ *
+ *  CMD_URL   – POST endpoint; receives button events.
+ *              Body: application/x-www-form-urlencoded
+ *                    fn=VDC&range=0
+ *              You only need to register this URL with
+ *              reg_httpServer_webContent() and parse the body in your
+ *              HTTP request handler (or in a custom reg_httpServer_cbfunc
+ *              extension if your SDK supports one).
+ *
+ *  POLL_MS   – how often (ms) the page fetches new data.
+ *              Keep >= 200 ms to avoid flooding the W55RP20.
+ * ═══════════════════════════════════════════════════════════════════════ */
+const POLL_URL = '/meter.json';
+const CMD_URL  = '/meter_cmd';
+const POLL_MS  = 500;
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  MEASUREMENT DEFINITIONS
+ *  Edit ranges here; the UI rebuilds itself automatically.
+ *    label      – shown in the dropdown
+ *    max        – full-scale value (determines OL threshold)
+ *    resolution – smallest digit; drives decimal places shown
+ * ═══════════════════════════════════════════════════════════════════════ */
+const FUNCTIONS = {
+  VDC:   { label: 'DC VOLTAGE',  unit: 'V', ranges: [
+    { label: '600 mV', max: 0.600,   resolution: 0.0001 },
+    { label: '6 V',    max: 6.000,   resolution: 0.001  },
+    { label: '60 V',   max: 60.00,   resolution: 0.01   },
+  ]},
+  OHM:   { label: 'RESISTANCE',  unit: 'Ω', ranges: [
+    { label: '600 Ω',  max: 600,     resolution: 0.1    },
+    { label: '6 kΩ',   max: 6000,    resolution: 1      },
+    { label: '60 kΩ',  max: 60000,   resolution: 10     },
+  ]},
+  DIODE: { label: 'DIODE DROP',  unit: 'V', ranges: [
+    { label: '2 V',    max: 2.000,   resolution: 0.001  },
+  ]},
+  ADC:   { label: 'DC CURRENT',  unit: 'A', ranges: [
+    { label: '600 µA', max: 0.000600, resolution: 0.0000001 },
+    { label: '60 mA',  max: 0.0600,  resolution: 0.00001   },
+    { label: '10 A',   max: 10.000,  resolution: 0.001     },
+  ]},
+};
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  STATE
+ * ═══════════════════════════════════════════════════════════════════════ */
+let currentFn    = 'VDC';
+let currentRange = 0;
+let autoRange    = true;
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  DOM SHORTCUTS
+ * ═══════════════════════════════════════════════════════════════════════ */
+const $       = id => document.getElementById(id);
+const segNum  = $('segNum'),  segSign = $('segSign'),
+      segUnit = $('segUnit'), segOL   = $('segOL'),
+      modeName= $('modeName'),rangeBadge=$('rangeBadge'),
+      rangeBtnLbl=$('rangeBtnLbl'), rangeDrop=$('rangeDrop'),
+      rangeBtn=$('rangeBtn'), connDot=$('connDot'),
+      footerLeft=$('footerLeft'), footerRight=$('footerRight');
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  ┌─────────────────────────────────────────────────────────────────┐
+ *  │  USER HOOK – called on every button press                       │
+ *  │                                                                 │
+ *  │  fn    – one of: "VDC", "OHM", "DIODE", "ADC"                  │
+ *  │  range – 0-based index into FUNCTIONS[fn].ranges                │
+ *  │                                                                 │
+ *  │  The function already POSTs fn+range to CMD_URL so the device   │
+ *  │  knows what changed.  Add any extra local logic here.           │
+ *  └─────────────────────────────────────────────────────────────────┘
+ * ═══════════════════════════════════════════════════════════════════════ */
+function onButtonPressed(fn, range) {
+  /* TODO: implement in your firmware handler */
+  /* The POST has already been sent to CMD_URL before this runs. */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  ┌─────────────────────────────────────────────────────────────────┐
+ *  │  USER HOOK – called with each polled measurement                │
+ *  │                                                                 │
+ *  │  value    – float, already rendered to the display              │
+ *  │  unit     – string, e.g. "V", "Ω", "A"                         │
+ *  │  overload – bool                                                │
+ *  └─────────────────────────────────────────────────────────────────┘
+ * ═══════════════════════════════════════════════════════════════════════ */
+function onMeasurement(value, unit, overload) {
+  /* TODO: implement any extra processing here */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – range dropdown
+ * ═══════════════════════════════════════════════════════════════════════ */
+function buildRangeDrop() {
+  const ranges = FUNCTIONS[currentFn].ranges;
+  rangeDrop.innerHTML = '';
+  ranges.forEach((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'ropt' + (i === currentRange ? ' sel' : '');
+    const res = fmtRes(r.resolution, FUNCTIONS[currentFn].unit);
+    el.innerHTML = `<span>${r.label}</span><span class="res">res: ${res}</span>`;
+    el.onclick = e => { e.stopPropagation(); selectRange(i); };
+    rangeDrop.appendChild(el);
+  });
+}
+
+function fmtRes(res, unit) {
+  if (res >= 1)        return res + ' ' + unit;
+  if (res >= 0.001)    return Math.round(res * 1000)    + ' m' + unit;
+  if (res >= 0.000001) return Math.round(res * 1000000) + ' µ' + unit;
+  return res + ' ' + unit;
+}
+
+function toggleRangeDrop(e) {
+  e.stopPropagation();
+  const open = rangeDrop.classList.toggle('open');
+  rangeBtn.classList.toggle('open', open);
+  if (open) buildRangeDrop();
+}
+document.addEventListener('click', () => {
+  rangeDrop.classList.remove('open');
+  rangeBtn.classList.remove('open');
+});
+
+function selectRange(idx) {
+  currentRange = idx;
+  autoRange    = false;
+  rangeDrop.classList.remove('open');
+  rangeBtn.classList.remove('open');
+  refreshModeUI();
+  postCommand();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – function button handler
+ * ═══════════════════════════════════════════════════════════════════════ */
+function onFnBtn(btn) {
+  document.querySelectorAll('.fn-btn[data-fn]')
+          .forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFn    = btn.dataset.fn;
+  currentRange = 0;
+  refreshModeUI();
+  postCommand();           /* ← sends POST, then calls onButtonPressed() */
+  renderValue(null);       /* clear display until next poll arrives */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – UI sync
+ * ═══════════════════════════════════════════════════════════════════════ */
+function refreshModeUI() {
+  const fn  = FUNCTIONS[currentFn];
+  const rng = fn.ranges[currentRange];
+  modeName.textContent    = fn.label;
+  segUnit.textContent     = fn.unit;
+  rangeBadge.textContent  = autoRange ? 'AUTO' : rng.label;
+  rangeBtnLbl.textContent = autoRange ? 'Auto' : rng.label;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – display renderer
+ * ═══════════════════════════════════════════════════════════════════════ */
+function decimals(res) {
+  if (!res || res <= 0) return 3;
+  return Math.max(0, -Math.floor(Math.log10(res)));
+}
+
+function renderValue(v, ol) {
+  if (v === null || v === undefined) {
+    segNum.style.display = 'inline';
+    segOL.style.display  = 'none';
+    segSign.textContent  = '\u00a0';
+    segNum.textContent   = '——.———';
+    return;
+  }
+  if (ol) {
+    segNum.style.display = 'none';
+    segOL.style.display  = 'inline';
+    segSign.textContent  = '\u00a0';
+    return;
+  }
+  const rng = FUNCTIONS[currentFn].ranges[currentRange];
+  const dec = decimals(rng ? rng.resolution : null);
+  segNum.style.display = 'inline';
+  segOL.style.display  = 'none';
+  segSign.textContent  = v < 0 ? '−' : '\u00a0';
+  segNum.textContent   = Math.abs(v).toFixed(dec);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – POST button event to firmware
+ *  Body: fn=VDC&range=0
+ *  In http_task.c, handle URI "/meter_cmd" in httpServer_run()'s
+ *  request handler and parse the body with your preferred string method.
+ * ═══════════════════════════════════════════════════════════════════════ */
+function postCommand() {
+  const body = 'fn=' + encodeURIComponent(currentFn)
+             + '&range=' + currentRange;
+  fetch(CMD_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  }).catch(() => {});  /* fire-and-forget; device may not ACK */
+  onButtonPressed(currentFn, currentRange);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  INTERNAL – poll /meter.json
+ *  In http_task.c, update s_json_buf with build_meter_json() each tick,
+ *  registered as reg_httpServer_webContent("meter.json", s_json_buf).
+ *
+ *  Expected keys (all optional except "v"):
+ *    v     – float  measured value
+ *    ol    – bool   overload (default false)
+ *    range – int    active range index (firmware may override UI selection)
+ * ═══════════════════════════════════════════════════════════════════════ */
+let pollFails = 0;
+
+function poll() {
+  fetch(POLL_URL + '?t=' + Date.now())   /* cache-busting query param */
+    .then(r => r.json())
+    .then(d => {
+      pollFails = 0;
+      connDot.classList.add('up');
+      footerLeft.textContent = 'POLLING ' + POLL_URL;
+      footerRight.textContent = new Date().toLocaleTimeString();
+
+      /* firmware may report active range (e.g. after auto-range) */
+      if (d.range !== undefined) {
+        const max = FUNCTIONS[currentFn].ranges.length;
+        if (d.range >= 0 && d.range < max) {
+          currentRange = d.range;
+          refreshModeUI();
+        }
+      }
+
+      const ol = !!d.ol;
+      renderValue(d.v, ol);
+      onMeasurement(d.v, FUNCTIONS[currentFn].unit, ol);
+    })
+    .catch(() => {
+      pollFails++;
+      if (pollFails > 2) {
+        connDot.classList.remove('up');
+        footerLeft.textContent = 'NO RESPONSE – retrying';
+      }
+    });
+}
+
+/* ── Bootstrap ─────────────────────────────────────────────────────── */
+refreshModeUI();
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

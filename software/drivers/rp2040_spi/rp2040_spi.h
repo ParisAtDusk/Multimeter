@@ -1,9 +1,10 @@
 #ifndef RP2040_SPI_H
 #define RP2040_SPI_H
 
-#include <stdint.h>
+#include "max7219.h" /* for max7219_hal_t */
+#include <hardware/spi.h>
 #include <stddef.h>
-#include "max7219.h"   /* for max7219_hal_t */
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,12 +21,14 @@ extern "C" {
 
 /** Opaque context for the RP2040 SPI HAL implementation. */
 typedef struct {
-    size_t          spi_inst_index; /* 0 = spi0, 1 = spi1              */
-    size_t          pin_sck;        /* GPIO for SPI clock               */
-    size_t          pin_mosi;       /* GPIO for SPI MOSI                */
-    size_t          pin_miso; 
-    size_t          pin_cs;         /* GPIO for chip-select (active-low) */
-    size_t          clock_hz;       /* SPI baud rate in Hz              */
+  size_t spi_inst_index; /* 0 = spi0, 1 = spi1              */
+  size_t pin_sck;        /* GPIO for SPI clock               */
+  size_t pin_mosi;       /* GPIO for SPI MOSI                */
+  size_t pin_miso;
+  size_t pin_cs;   /* GPIO for chip-select (active-low) */
+  size_t clock_hz; /* SPI baud rate in Hz              */
+  spi_cpol_t cpol;
+  spi_cpha_t cpha;
 } rp2040_spi_config_t;
 
 /**
