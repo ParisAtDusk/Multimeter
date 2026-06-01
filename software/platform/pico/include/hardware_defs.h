@@ -48,3 +48,25 @@
 #define EXT_SPI_ADC_CS      13u
 #define EXT_SPI_INST        1u
 #define EXT_SPI_CLOCK       4000000u
+
+/* ----- BIPOLAR RELAYS ------ */
+#define REL_ATT_300x_PIN      0u
+#define REL_ATT_10x_PIN       1u
+#define REL_ATT_4x_PIN        2u
+#define REL_ATT_1x_PIN        3u
+#define REL_SHUNT_10k1_PIN    5u
+#define REL_SHUNT_100R_PIN    6u
+
+#define EN_CURR_SOURCE_PIN    4u
+#define BUZZER_PIN            7u
+
+typedef enum{
+  RELAY_ATT_300x  = REL_ATT_300x_PIN,
+  RELAY_ATT_10x   = REL_ATT_10x_PIN,
+  RELAY_ATT_4x    = REL_ATT_4x_PIN,
+  RELAY_ATT_1x    = REL_ATT_1x_PIN,
+  RELAY_SHUNT_100R = REL_SHUNT_100R_PIN,
+  RELAY_SHUNT_10k1 = REL_SHUNT_10k1_PIN
+} Rel_Pin_t;
+
+

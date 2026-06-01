@@ -47,6 +47,7 @@ typedef struct {
 	WaveformType waveform;
 	uint8_t range;	// 0 = auto
 	DeviceCommandSource_t source;
+  bool hold;
 } MeasurementConfig_t;
 
 typedef struct {

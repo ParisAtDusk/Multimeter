@@ -1,9 +1,9 @@
 /* AUTO-GENERATED – DO NOT EDIT
  * Source    : index.html
- * Generated : 2026-05-30 16:24 UTC
+ * Generated : 2026-06-01 06:33 UTC
  * Size      : 23540 bytes (minified UTF-8)
  *
- * Re-generate: python3 generate_webpage.py /home/kita/Projects/multimeter/software/web/index.html /home/kita/Projects/multimeter/software/application/include/web_page.h
+ * Re-generate: python3 generate_webpage.py /home/kita/Projects/Electronics/multimeter/software/web/index.html /home/kita/Projects/Electronics/multimeter/software/application/include/web_page.h
  */
 #ifndef WEB_PAGE_H
 #define WEB_PAGE_H
