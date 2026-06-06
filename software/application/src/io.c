@@ -52,8 +52,8 @@ void io_spi_release(void) { xSemaphoreGive(s_spi_mutex); }
 QueueHandle_t io_get_adc_queue(void) { return s_adc_queue; }
 
 bool io_adc_get_sample(int32_t *out) {
-  return xQueuePeek(s_adc_queue, out, 0) == pdTRUE;
-  // return xQueueReceive(s_adc_queue, out, portMAX_DELAY) == pdTRUE;
+  // return xQueuePeek(s_adc_queue, out, 0) == pdTRUE;
+  return xQueueReceive(s_adc_queue, out, portMAX_DELAY) == pdTRUE;
 }
 
 /* ── Button scanning ─────────────────────────────────────────────────────── */

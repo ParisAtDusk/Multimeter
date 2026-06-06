@@ -234,6 +234,14 @@ static ad7175_err_t platform_spi_transfer(const uint8_t *tx_buf,
   sleep_us(1);
   int n = spi_write_read_blocking(spi1, tx_buf, rx_buf, len);
   _adc_cs_deselect();
+
+  if (len == 5) {
+    uint8_t buf[4] = {tx_buf[0], rx_buf[1], rx_buf[2], rx_buf[3]};
+    uint8_t crc = ad7175_compute_crc(buf, 4);
+    LOG("calc: %02X expected: %02X match: %d\n", crc, rx_buf[4],
+        crc == rx_buf[4]);
+  }
+
   return (n == (int)len) ? AD7175_OK : AD7175_ERR_SPI;
 }
 
@@ -247,15 +255,19 @@ const ad7175_io_t platform_io = {
 
 void adc_init(void) {
   ad7175_err_t err = ad7175_setup(&adc, &platform_io);
-  // ad7175_regs[REG_INTF_MODE].value |= IFMODE_CRC_EN(IFMODE_CRC_CRC);
-  // err = ad7175_write_reg(&adc, REG_INTF_MODE);
-  // if (err == AD7175_OK) {
-  //   adc.crc_enabled = true;
-  // }
   while (err != AD7175_OK) {
     DEBUG("Setup failed: %d\n", (int)err);
     err = ad7175_setup(&adc, &platform_io);
     sleep_ms(1000);
+  }
+  ad7175_set_buffering(&adc, REG_SETUPCON0, true, true, false, false);
+  // Enable CRC
+  ad7175_regs[REG_INTF_MODE].value |= IFMODE_CRC_EN(IFMODE_CRC_CRC);
+  err = ad7175_write_reg(&adc, REG_INTF_MODE);
+  if (err == AD7175_OK) {
+    adc.crc_enabled = true;
+  } else {
+    LOG("ERROR ENABLING ADC CRC");
   }
 
   err = ad7175_set_clock_source(&adc, ADCMODE_CLK_XTAL);
@@ -272,15 +284,23 @@ void adc_init(void) {
 }
 
 void platform_set_sampling_rate(bool rate) {
-  // LOG("set_sampling_rate: %d\n", rate);
-  // if (!rate) {
-  //   ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
-  //   ENHFILT_16SPS_90DB);
-  // } else {
-  //   ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC3, true, ODR_1000);
-  // }
-  // ad7175_read_reg(&adc, REG_FILTCON0);
-  // LOG("FILTCON0: 0x%08lX\n", ad7175_regs[REG_FILTCON0].value);
+  ad7175_regs[REG_ADC_MODE].value &= ~ADCMODE_MODE(0x7u);
+  ad7175_regs[REG_ADC_MODE].value |= ADCMODE_MODE(ADCMODE_STANDBY);
+  ad7175_write_reg(&adc, REG_ADC_MODE);
+  sleep_us(100);
+  ad7175_err_t err;
+  if (!rate) {
+    err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
+                                       ENHFILT_16SPS_90DB);
+  } else {
+    err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC3, true, ODR_1000);
+  }
+  LOG("set_sampling_rate err: %d\n", err);
+  ad7175_read_reg(&adc, REG_FILTCON0);
+  LOG("FILTCON0: 0x%08lX\n", ad7175_regs[REG_FILTCON0].value);
+  ad7175_regs[REG_ADC_MODE].value &= ~ADCMODE_MODE(0x7u);
+  ad7175_regs[REG_ADC_MODE].value |= ADCMODE_MODE(ADCMODE_CONTINUOUS);
+  ad7175_write_reg(&adc, REG_ADC_MODE);
 }
 
 static volatile bool s_drdy_fired = false;
@@ -411,19 +431,11 @@ void platform_init(void) {
   }
 
   platform_peripherals_init();
+  LOG("INTF_MODE: 0x%04lX\n", ad7175_regs[REG_INTF_MODE].value);
+  uint8_t buf[] = {0x44, 0x7E, 0x67, 0x00};
+  uint8_t crc = ad7175_compute_crc(buf, 4);
+  LOG("CRC: %02X\n", crc);
 
-  // uint8_t dummy_rx[3];
-  //
-  // uint8_t tx_mode[3] = {0x01, 0xA0, 0x00};
-  // _adc_cs_select();
-  // spi_write_read_blocking(spi1, tx_mode, dummy_rx, 3);
-  // _adc_cs_deselect();
-  // sleep_us(10);
-  // uint8_t tx_ch0[3] = {0x10, 0x80, 0x01};
-  // _adc_cs_select();
-  // spi_write_read_blocking(spi1, tx_ch0, dummy_rx, 3);
-  // _adc_cs_deselect();
-  // sleep_us(10);
   return;
 }
 

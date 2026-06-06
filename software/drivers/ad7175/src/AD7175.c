@@ -147,8 +147,7 @@ ad7175_err_t ad7175_write_reg(ad7175_t *dev, ad7175_reg_idx_t idx) {
     /* The datasheet specifies the CRC is calculated over the command
      * byte and all data bytes, then the one's complement is sent.
      * (Original ref driver sent ~crc; the check code 0xF3 confirms this.) */
-    tx[reg->size + 1u] =
-        (uint8_t)(~ad7175_compute_crc(tx, (uint8_t)(reg->size + 1u)));
+    tx[reg->size + 1u] = ad7175_compute_crc(tx, (uint8_t)(reg->size + 1u));
   }
 
   return dev->io->spi_transfer(tx, rx, n);

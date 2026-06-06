@@ -248,4 +248,7 @@ ad7175_err_t ad7175_set_50_60hz_rejection(ad7175_t *dev,
                                           ad7175_reg_idx_t filt_idx,
                                           bool enable, ad7175_enhfilt_t mode);
 
+ad7175_err_t ad7175_set_ain_buffers(ad7175_t *dev, ad7175_reg_idx_t setup_idx,
+                                    bool enable);
+
 #endif /* AD7175_H */

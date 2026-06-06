@@ -201,7 +201,7 @@ void vTaskTakeMeasurement(void *arg) {
   double v_cal = 0.0;
   double v_sum = 0.0;
   int i = 0;
-  const int x = 50;
+  int x = 50;
 
   for (;;) {
     RuntimeState_t s;
@@ -209,6 +209,11 @@ void vTaskTakeMeasurement(void *arg) {
     config = s.meas_config;
 
     if (s.state == STATE_MEASURE) {
+
+      if (config.type == Meas_Cont)
+        x = 10;
+      else
+        x = 50;
 
       if (!config.hold && io_adc_get_sample(&raw_adc_input)) {
         double raw_volts = AD7175_COUNTS_TO_VOLTS(raw_adc_input);
@@ -231,7 +236,7 @@ void vTaskTakeMeasurement(void *arg) {
         DisplayFrameEnqueue(&frame);
       }
     }
-    vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
+    // vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
   }
 }
 
