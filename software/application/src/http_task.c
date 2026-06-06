@@ -18,6 +18,7 @@
  */
 
 #include "FreeRTOS.h"
+#include "hal.h"
 #include "task.h"
 #include "timers.h"
 
@@ -87,7 +88,9 @@ static char s_meter_buf[256];
 /* ── HTTP server task ───────────────────────────────────────────────────── */
 void vHttpTask(void *pvParameters) {
   (void)pvParameters;
-
+  LOG("HTTP stack watermark: %u words free\n",
+      uxTaskGetStackHighWaterMark(NULL));
+  DEBUG("TASK HTTP START");
   /* Prime the JSON buffer before the server starts */
   // build_data_json();
 

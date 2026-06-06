@@ -66,9 +66,14 @@
 #define INCLUDE_xTaskAbortDelay                 1
 #define INCLUDE_xTaskGetHandle                  1
 
-#define configNUM_CORES                         1   /* 2 for SMP */
+#define configNUMBER_OF_CORES                   2
 #define configSUPPORT_PICO_SYNC_INTEROP         1
 #define configSUPPORT_PICO_TIME_INTEROP         1
+
+#define configTICK_CORE                         0
+#define configRUN_MULTIPLE_PRIORITIES           1
+#define configUSE_CORE_AFFINITY                 1 // Uncomment this for 2 cores 
+#define configUSE_PASSIVE_IDLE_HOOK             0
 
 /* Required by Pico port */
 #define configENABLE_BACKWARD_COMPATIBILITY     0

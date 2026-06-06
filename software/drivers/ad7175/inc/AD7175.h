@@ -34,6 +34,32 @@ typedef enum {
   AD7175_ERR_PARAM = -6,   /**< Bad parameter                    */
 } ad7175_err_t;
 
+typedef enum {
+  ENHFILT_27SPS_47DB = 2, /* 27.27 SPS, 36.67ms settling, 47 dB  */
+  ENHFILT_25SPS_62DB = 3, /* 25 SPS,    40ms settling,    62 dB  */
+  ENHFILT_20SPS_85DB = 5, /* 20 SPS,    50ms settling,    85 dB  */
+  ENHFILT_16SPS_90DB = 6, /* 16.667 SPS, 60ms settling,   90 dB  */
+} ad7175_enhfilt_t;
+
+/** ADC Mode values for ADCMODE_MODE() */
+typedef enum {
+  ADCMODE_CONTINUOUS = 0x0,
+  ADCMODE_SINGLE = 0x1,
+  ADCMODE_STANDBY = 0x2,
+  ADCMODE_POWERDOWN = 0x3,
+  ADCMODE_CAL_INT_OFF = 0x4, /**< Internal offset calibration  */
+  ADCMODE_CAL_SYS_OFF = 0x6, /**< System  offset calibration   */
+  ADCMODE_CAL_SYS_FS = 0x7,  /**< System full-scale calibration */
+} adcmode_mode_t;
+
+/** Clock source values for ADCMODE_CLKSEL() */
+typedef enum {
+  ADCMODE_CLK_INT = 0x0,     /**< Internal oscillator (default)           */
+  ADCMODE_CLK_INT_OUT = 0x1, /**< Int. osc + output on XTAL2/CLKIO        */
+  ADCMODE_CLK_EXT = 0x2,     /**< External clock on XTAL2/CLKIO           */
+  ADCMODE_CLK_XTAL = 0x3,    /**< External crystal on XTAL1/XTAL2         */
+} adcmode_clk_t;
+
 /* ── Platform I/O callback table ─────────────────────────────────────────── */
 
 /**
@@ -141,6 +167,8 @@ ad7175_err_t ad7175_read_reg(ad7175_t *dev, ad7175_reg_idx_t idx);
  */
 ad7175_err_t ad7175_write_reg(ad7175_t *dev, ad7175_reg_idx_t idx);
 
+ad7175_err_t ad7175_set_clock_source(ad7175_t *dev, adcmode_clk_t clk);
+
 /**
  * @brief Wait until a new conversion result is available.
  *
@@ -215,5 +243,9 @@ ad7175_err_t ad7175_set_sampling_rate(ad7175_t *dev, ad7175_reg_idx_t filt_idx,
 ad7175_err_t ad7175_set_reference_source(ad7175_t *dev,
                                          ad7175_reg_idx_t setup_idx,
                                          ad7175_ref_t ref_src);
+
+ad7175_err_t ad7175_set_50_60hz_rejection(ad7175_t *dev,
+                                          ad7175_reg_idx_t filt_idx,
+                                          bool enable, ad7175_enhfilt_t mode);
 
 #endif /* AD7175_H */

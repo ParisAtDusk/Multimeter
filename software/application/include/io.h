@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FreeRTOS.h"
+#include "semphr.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -8,64 +10,68 @@
 #define DISPLAY_REFRESH_RATE_MS 100u
 
 typedef enum {
-	BTN_EVENT_PRESS,
-	BTN_EVENT_LONG_PRESS,
+  BTN_EVENT_PRESS,
+  BTN_EVENT_LONG_PRESS, // Not used for now
+  BTN_EVENT_COMBO,
 } btn_event_type_t;
 
 typedef struct {
-	size_t button; /* 0-based: 0=BTN1, 1=BTN2, etc. */
-	btn_event_type_t type;
+  size_t button; /* 0-based: 0=BTN1, 1=BTN2, etc. */
+  size_t max_pressed;
+  btn_event_type_t type;
+  size_t button2;
 } btn_event_t;
 
 typedef enum {
-	DISP_FRAME_MEASUREMENT,
-	DISP_FRAME_MESSAGE,
-	DISP_FRAME_MENU,
+  DISP_FRAME_MEASUREMENT,
+  DISP_FRAME_MESSAGE,
+  DISP_FRAME_MENU,
 } DisplayFrameType_t;
 
 enum btn_led {
-	led_voltage = 0,
-	led_ohms,
-	led_cont_diode,
-	led_4W,
-	led_mA_A,
-	led_sel,
-	led_hold,
-	led_up,
-	led_auto,
-	led_down,
+  led_voltage = 0,
+  led_ohms,
+  led_cont_diode,
+  led_4W,
+  led_mA_A,
+  led_sel,
+  led_hold,
+  led_up,
+  led_auto,
+  led_down,
 };
 
 enum led_state {
-	led_off = 0,
-	led_on = 1,
+  led_off = 0,
+  led_on = 1,
 };
 
 typedef struct {
-	DisplayFrameType_t type;
-	union {
-		struct {
-			char primary[16];	 // "1.2345"
-			char unit[8];		 // "mV", "kΩ", "mA"
-			char secondary[16];	 // Unused
-		} meas;
-		struct {
-			char msg[20];
-			uint32_t duration_ms;  // 0 = keep up to next frame
-		} message;
-		struct {
-			char title[20];
-			char items[4][20];
-			uint8_t selected;
-		} menu;
-	};
+  DisplayFrameType_t type;
+  union {
+    struct {
+      char primary[16]; // "1.2345"
+      char unit[8];     // "mV", "kΩ", "mA"
+    } meas;
+    struct {
+      char msg[20];
+      uint32_t duration_ms; // 0 = keep up to next frame
+    } message;
+    // struct {
+    //   char title[20];
+    //   char items[4][20];
+    //   uint8_t selected;
+    // } menu;
+  };
 } DisplayFrame_t;
 
-bool io_buttons_get_event(btn_event_t* event);
-bool io_adc_get_sample(int32_t* out);
+bool io_buttons_get_event(btn_event_t *event, TickType_t timeout);
+bool io_adc_get_sample(int32_t *out);
 void io_adc_notify_ready(void);
-void DisplayFrameEnqueue(DisplayFrame_t* frame);
-void vTaskDisplay(void* arg);
-void vTaskScanButtons(void* arg);
-void vTaskADC(void* arg);
+void DisplayFrameEnqueue(DisplayFrame_t *frame);
+void vTaskDisplay(void *arg);
+void vTaskScanButtons(void *arg);
+void vTaskADC(void *arg);
 void ioInit(void);
+QueueHandle_t io_get_btn_queue(void);
+void set_display_brightness(uint8_t b);

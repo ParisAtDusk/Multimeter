@@ -1,0 +1,295 @@
+// menu.c
+#include "menu.h"
+#include "FreeRTOS.h"
+#include "io.h"
+#include "multimeter_state.h"
+#include "storage.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+// ─── helpers
+
+static void menu_push(menu_ctx_t *ctx, menu_handler_fn fn) {
+  configASSERT(ctx->top < MENU_STACK_DEPTH - 1);
+  ctx->stack[++ctx->top] = fn;
+}
+
+static void menu_pop(menu_ctx_t *ctx) {
+  if (ctx->top >= 0)
+    ctx->top--;
+}
+
+static void show(const char *msg) {
+  DisplayFrame_t f = {
+      .type = DISP_FRAME_MESSAGE,
+      .message.duration_ms = 0,
+  };
+  strncpy(f.message.msg, msg, sizeof(f.message.msg) - 1);
+  DisplayFrameEnqueue(&f);
+}
+
+// ─── forward declarations
+// clang-format off
+
+static bool menu_main_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_network_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_ip_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_gw_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_dns_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_subnet_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static void ip_edit_enter(menu_ctx_t *ctx, char *dst_str,
+                          menu_handler_fn handler);
+
+// ─── main menu
+
+typedef enum {
+  MAIN_NETWORK = 0,
+  MAIN_CAL,
+  MAIN_BRIGHTNESS,
+  MAIN_SAVE,
+  MAIN_EXIT,
+  MAIN_ITEM_COUNT,
+} main_item_t;
+
+static const char *s_main_labels[] = {"NETWORK", "CALIBRATION", "BRIGHTNESS", "SAVE",
+                                      "EXIT"};
+static int s_main_cur = 0;
+
+static bool menu_main_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+
+  switch (btn_ev->button) {
+  case BTN_UP:
+    s_main_cur = (s_main_cur - 1 + MAIN_ITEM_COUNT) % MAIN_ITEM_COUNT;
+    break;
+  case BTN_DOWN:
+    s_main_cur = (s_main_cur + 1) % MAIN_ITEM_COUNT;
+    break;
+  case BTN_SEL:
+    switch (s_main_cur) {
+    case MAIN_NETWORK:
+      menu_push(ctx, menu_network_handler);             // push submenu onto stack
+      break;
+    case MAIN_CAL:
+      menu_push(ctx, menu_cal_handler);
+      break;
+    case MAIN_BRIGHTNESS:
+      menu_push(ctx, menu_brightness_handler);
+      break;
+    case MAIN_SAVE:
+        storage_save();
+        vTaskSuspendAll();
+        show("SAVED");
+        xTaskResumeAll();
+        return true;
+    break;
+    case MAIN_EXIT:
+      return true;
+    break;
+    }
+    break;
+  case BTN_HOLD:
+    return true;
+      break;
+  default: break;
+  }
+  show(s_main_labels[s_main_cur]);
+  return false;
+}
+
+// ─── network menu
+typedef enum {
+  NET_DHCP = 0,
+  NET_IP,
+  NET_GATEWAY,
+  NET_DNS,
+  NET_SUBNET,
+  // NET_SAVE,
+  NET_BACK,
+  NET_ITEM_COUNT,
+} net_item_t;
+
+static int s_net_cur = 0;
+
+static bool menu_network_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+    net_config_t *net = storage_net();
+    bool readonly = net->dhcp && s_net_cur >= NET_IP && s_net_cur <= NET_SUBNET;
+
+    switch (btn_ev->button) {
+    case BTN_UP:
+        s_net_cur = (s_net_cur - 1 + NET_ITEM_COUNT) % NET_ITEM_COUNT;
+        break;
+    case BTN_DOWN:
+        s_net_cur = (s_net_cur + 1) % NET_ITEM_COUNT;
+        break;
+    case BTN_SEL:
+        if (readonly) {
+            show("DHCP - READ ONLY");
+            return false;
+        }
+        switch (s_net_cur) {
+        case NET_DHCP:    net->dhcp = !net->dhcp;                        break;
+        case NET_IP:      ip_edit_enter(ctx, net->ip_str,     menu_ip_handler);     break;
+        case NET_GATEWAY: ip_edit_enter(ctx, net->gw_str,     menu_gw_handler);     break;
+        case NET_DNS:     ip_edit_enter(ctx, net->dns_str,    menu_dns_handler);    break;
+        case NET_SUBNET:  ip_edit_enter(ctx, net->subnet_str, menu_subnet_handler); break;
+        // case NET_SAVE:    storage_save(); show("SAVED"); return true;
+        case NET_BACK:    return true;
+        }
+        break;
+    case BTN_HOLD:
+        return true;
+    default: break;
+    }
+
+    char buf[32];
+    switch (s_net_cur) {
+    case NET_DHCP:    snprintf(buf, sizeof(buf), "DHCP:%s",       net->dhcp ? "ON" : "OFF");            break;
+    case NET_IP:      snprintf(buf, sizeof(buf), "IP:%s",    net->ip_str);                         break;
+    case NET_GATEWAY: snprintf(buf, sizeof(buf), "GW:%s",    net->gw_str);                         break;
+    case NET_DNS:     snprintf(buf, sizeof(buf), "DNS:%s",        net->dns_str);                        break;
+    case NET_SUBNET:  snprintf(buf, sizeof(buf), "SUB:%s",    net->subnet_str);                     break;
+    // case NET_SAVE:    snprintf(buf, sizeof(buf), "SAVE");  break;
+    case NET_BACK:    snprintf(buf, sizeof(buf), "BACK");  break;
+    }
+    show(buf);
+    return false;
+}
+
+// ─── IP editor
+// ────────────────────────────────────────────────────────────────
+
+typedef struct {
+  uint8_t octets[4];
+  int cur_octet;
+  char *dst;
+} ip_edit_ctx_t;
+
+static ip_edit_ctx_t s_ip_edit;
+
+static void ip_edit_enter(menu_ctx_t *ctx, char *dst_str,
+                          menu_handler_fn handler) {
+  sscanf(dst_str, "%hhu.%hhu.%hhu.%hhu", &s_ip_edit.octets[0],
+         &s_ip_edit.octets[1], &s_ip_edit.octets[2], &s_ip_edit.octets[3]);
+  s_ip_edit.cur_octet = 0;
+  s_ip_edit.dst = dst_str;
+  menu_push(ctx, handler);
+}
+
+static bool ip_edit_handle(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+    uint8_t *oct = &s_ip_edit.octets[s_ip_edit.cur_octet];
+
+    switch (btn_ev->button) {
+    case BTN_UP:
+        *oct = (*oct == 255) ? 0 : *oct + 1;
+        break;
+    case BTN_DOWN:
+        *oct = (*oct == 0) ? 255 : *oct - 1;
+        break;
+    case BTN_SEL:
+        if (s_ip_edit.cur_octet < 3) {
+            s_ip_edit.cur_octet++;
+        } else {
+            snprintf(s_ip_edit.dst, 16, "%u.%u.%u.%u",
+                     s_ip_edit.octets[0], s_ip_edit.octets[1],
+                     s_ip_edit.octets[2], s_ip_edit.octets[3]);
+            return true;
+        }
+        break;
+    case BTN_HOLD:
+        return true;
+    }
+
+char buf[14];
+    snprintf(buf, sizeof(buf), "%d/4: %3u",
+             s_ip_edit.cur_octet + 1,
+             s_ip_edit.octets[s_ip_edit.cur_octet]);
+    show(buf);
+    return false;
+}
+
+static bool menu_ip_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  return ip_edit_handle(ctx, btn_ev);
+}
+static bool menu_gw_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  return ip_edit_handle(ctx, btn_ev);
+}
+static bool menu_dns_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  return ip_edit_handle(ctx, btn_ev);
+}
+static bool menu_subnet_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  return ip_edit_handle(ctx, btn_ev);
+}
+
+// CAL / brightness
+
+static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  (void)ctx;
+  (void)btn_ev;
+  show("CAL - TODO");
+  return true;
+}
+
+static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  (void)ctx;
+  (void)btn_ev;
+  uint8_t brightness = storage_brightness_get();
+  switch (btn_ev->button) {
+    case BTN_UP:    brightness += 5 % 255;   break;
+    case BTN_DOWN:  brightness -= 5;   break;
+    case BTN_SEL:   return true;
+    case BTN_HOLD:  return true;
+    default: break;
+  }
+  
+  storage_brightness_set(brightness);
+  char buf[32];  
+  snprintf(buf, sizeof(buf), "%u", brightness);
+  set_display_brightness(brightness);
+  show(buf);
+  return false;
+}
+
+// API
+
+void menu_enter(menu_ctx_t *ctx) {
+  ctx->top = -1;
+  s_main_cur = 0;
+  s_net_cur = 0;
+
+  btn_event_t evt_none ={
+    .button = BTN_NONE,
+    .type = BTN_EVENT_PRESS,
+  };
+  menu_push(ctx, menu_main_handler);
+  menu_dispatch(ctx, &evt_none);
+}
+
+bool menu_dispatch(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  if (ctx->top < 0)
+    return false;
+  bool pop = false;
+  int last_top = ctx->top;
+  pop = ctx->stack[ctx->top](ctx,btn_ev);
+  
+  if(pop){
+    menu_pop(ctx);
+  }
+  
+  if (ctx->top < 0)
+    return false;
+
+  btn_event_t evt_none ={
+    .button = BTN_NONE,
+    .type = BTN_EVENT_PRESS,
+  };
+  
+  if(last_top != ctx->top){
+    ctx->stack[ctx->top](ctx,&evt_none);
+  }
+
+  return true;
+}

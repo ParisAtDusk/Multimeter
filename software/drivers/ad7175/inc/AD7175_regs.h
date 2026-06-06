@@ -86,7 +86,7 @@ typedef enum {
 ad7175_reg_t ad7175_regs[AD7175_REG_COUNT] = {
     /* addr   value     size */
     {0x00, 0x00, 1},     /* REG_STATUS   – read-only, reset = 0x80 */
-    {0x01, 0x0000, 2},   /* REG_ADC_MODE – continuous conv, int osc */
+    {0x01, 0x8000, 2},   /* REG_ADC_MODE – continuous conv, int osc */
     {0x02, 0x0000, 2},   /* REG_INTF_MODE – CRC off, 24-bit data    */
     {0x04, 0x000000, 3}, /* REG_DATA     – read-only                */
     {0x06, 0x0000, 2},   /* REG_GPIOCON  – default                  */
@@ -161,25 +161,6 @@ extern ad7175_reg_t ad7175_regs[AD7175_REG_COUNT];
 #define ADCMODE_DELAY(x) (((x) & 0x7u) << 8)
 #define ADCMODE_MODE(x) (((x) & 0x7u) << 4)
 #define ADCMODE_CLKSEL(x) (((x) & 0x3u) << 2)
-
-/** ADC Mode values for ADCMODE_MODE() */
-typedef enum {
-  ADCMODE_CONTINUOUS = 0x0,
-  ADCMODE_SINGLE = 0x1,
-  ADCMODE_STANDBY = 0x2,
-  ADCMODE_POWERDOWN = 0x3,
-  ADCMODE_CAL_INT_OFF = 0x4, /**< Internal offset calibration  */
-  ADCMODE_CAL_SYS_OFF = 0x6, /**< System  offset calibration   */
-  ADCMODE_CAL_SYS_FS = 0x7,  /**< System full-scale calibration */
-} adcmode_mode_t;
-
-/** Clock source values for ADCMODE_CLKSEL() */
-typedef enum {
-  ADCMODE_CLK_INT = 0x0,     /**< Internal oscillator (default)           */
-  ADCMODE_CLK_INT_OUT = 0x1, /**< Int. osc + output on XTAL2/CLKIO        */
-  ADCMODE_CLK_EXT = 0x2,     /**< External clock on XTAL2/CLKIO           */
-  ADCMODE_CLK_XTAL = 0x3,    /**< External crystal on XTAL1/XTAL2         */
-} adcmode_clk_t;
 
 /* ── Interface Mode register (addr 0x02) ────────────────────────────────── */
 
@@ -313,5 +294,8 @@ typedef enum {
   ODR_10 = 0x13,
   ODR_5 = 0x14,
 } ad7175_odr_t;
+
+#define FILTCON_ORDER_MASK FILTCON_ORDER(0x3)
+#define FILTCON_ENHFILT_MASK FILTCON_ENHFILT(0x7)
 
 #endif /* AD7175_REGS_H */

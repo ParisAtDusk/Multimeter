@@ -46,7 +46,7 @@ static inline uint8_t _comm_byte(uint8_t addr, bool rd) {
 /* ── CRC ─────────────────────────────────────────────────────────────────── */
 
 uint8_t ad7175_compute_crc(const uint8_t *buf, uint8_t len) {
-  uint8_t crc = 0xFFu;
+  uint8_t crc = 0x00u;
   while (len--) {
     crc ^= *buf++;
     for (uint8_t i = 0; i < 8u; i++) {
@@ -102,8 +102,12 @@ ad7175_err_t ad7175_read_reg(ad7175_t *dev, ad7175_reg_idx_t idx) {
   /* Verify CRC: CRC covers command byte + data bytes + received CRC byte.
    * The CRC of the whole frame must equal AD7175_CRC_CHECK_CODE. */
   if (dev->crc_enabled) {
-    uint8_t crc = ad7175_compute_crc(rx, n);
-    if (crc != AD7175_CRC_CHECK_CODE)
+    uint8_t buf[8];
+    buf[0] = tx[0];
+    for (uint8_t i = 0; i < reg->size; i++)
+      buf[1u + i] = rx[1u + i];
+    uint8_t crc = ad7175_compute_crc(buf, 1u + reg->size);
+    if (crc != rx[reg->size + 1u])
       return AD7175_ERR_CRC;
   }
 
@@ -433,6 +437,47 @@ ad7175_err_t ad7175_set_filter(ad7175_t *dev, ad7175_reg_idx_t filt_idx,
   return ad7175_write_reg(dev, filt_idx);
 }
 
+ad7175_err_t ad7175_set_50_60hz_rejection(ad7175_t *dev,
+                                          ad7175_reg_idx_t filt_idx,
+                                          bool enable, ad7175_enhfilt_t mode) {
+  if (!dev)
+    return AD7175_ERR_PARAM;
+  if (filt_idx < REG_FILTCON0 || filt_idx > REG_FILTCON3)
+    return AD7175_ERR_PARAM;
+
+  uint32_t reg = (uint32_t)ad7175_regs[filt_idx].value;
+
+  if (enable) {
+    /* Enhanced filter requires Sinc5+Sinc1 (ORDER = 0b000) */
+    reg &= ~FILTCON_ORDER(0x7u);
+
+    /* Set rejection mode */
+    reg &= ~FILTCON_ENHFILT(0x7u);
+    reg |= FILTCON_ENHFILT((uint32_t)mode);
+
+    reg |= FILTCON_ENHFILTEN;
+  } else {
+    reg &= ~FILTCON_ENHFILTEN;
+    reg &= ~FILTCON_ENHFILT(0x7u);
+  }
+
+  ad7175_regs[filt_idx].value = (int32_t)reg;
+  return ad7175_write_reg(dev, filt_idx);
+}
+
+ad7175_err_t ad7175_set_clock_source(ad7175_t *dev, adcmode_clk_t clk) {
+  if (!dev)
+    return AD7175_ERR_PARAM;
+
+  uint32_t reg = (uint32_t)ad7175_regs[REG_ADC_MODE].value;
+
+  reg &= ~ADCMODE_CLKSEL(0x3u);
+  reg |= ADCMODE_CLKSEL((uint32_t)clk);
+
+  ad7175_regs[REG_ADC_MODE].value = (int32_t)reg;
+  return ad7175_write_reg(dev, REG_ADC_MODE);
+}
+
 /**
  * @brief Configure and set a specific GPIO pin on the AD7175.
  * @param dev Pointer to the device handle.
@@ -442,52 +487,84 @@ ad7175_err_t ad7175_set_filter(ad7175_t *dev, ad7175_reg_idx_t filt_idx,
  */
 ad7175_err_t ad7175_set_gpio_out(ad7175_t *dev, uint8_t pin, bool is_output,
                                  bool state) {
-  if (dev == NULL || pin > 2u) {
+  /*
+   * Pin mapping (matches GPIOCON register, Table 31):
+   *   0 = GPIO0  – bidirectional, OP_EN0  (bit 2) / IP_EN0  (bit 4), GP_DATA0
+   * (bit 0) 1 = GPIO1  – bidirectional, OP_EN1  (bit 3) / IP_EN1  (bit 5),
+   * GP_DATA1 (bit 1) 2 = GPO2   – output only,   OP_EN2_3(bit 13), GP_DATA2
+   * (bit 6) 3 = GPO3   – output only,   OP_EN2_3(bit 13), GP_DATA3 (bit 7) 4 =
+   * ERROR  – general-purpose output via ERR_EN[10:9]=11,        ERR_DAT  (bit
+   * 8)
+   */
+  if (dev == NULL || pin > 4u) {
     return AD7175_ERR_PARAM;
   }
 
-  /* Pull the cached register value to preserve non-GPIO bits */
   uint32_t reg_val = ad7175_regs[REG_GPIOCON].value;
 
   if (pin == 0u) {
-    /* Configure GPIO0 */
+    /* GPIO0: bidirectional */
     if (is_output) {
-      reg_val |= GPIOCON_OP_EN0;
+      reg_val |= GPIOCON_OP_EN0;  /* enable output driver */
+      reg_val &= ~GPIOCON_IP_EN0; /* disable input mode   */
       if (state)
         reg_val |= GPIOCON_GP_DATA0;
       else
         reg_val &= ~GPIOCON_GP_DATA0;
     } else {
-      reg_val &= ~GPIOCON_OP_EN0;
+      reg_val &= ~GPIOCON_OP_EN0; /* disable output driver */
+      reg_val |= GPIOCON_IP_EN0;  /* enable input mode     */
     }
+
   } else if (pin == 1u) {
-    /* Configure GPIO1 */
+    /* GPIO1: bidirectional */
     if (is_output) {
       reg_val |= GPIOCON_OP_EN1;
+      reg_val &= ~GPIOCON_IP_EN1;
       if (state)
         reg_val |= GPIOCON_GP_DATA1;
       else
         reg_val &= ~GPIOCON_GP_DATA1;
     } else {
       reg_val &= ~GPIOCON_OP_EN1;
+      reg_val |= GPIOCON_IP_EN1;
     }
-  } else if (pin == 2u) {
-    /* Configure multi-function ERROR pin as general-purpose output */
-    if (is_output) {
-      /* Force bits [10:9] to 11 to switch ERROR pin to general output mode */
-      reg_val |= GPIOCON_ERR_EN(0x3u);
 
-      if (state)
-        reg_val |= GPIOCON_ERR_DAT;
-      else
-        reg_val &= ~GPIOCON_ERR_DAT;
-    } else {
-      /* Reset bits [10:9] to 00 to turn off manual output control */
-      reg_val &= ~GPIOCON_ERR_EN(0x3u);
+  } else if (pin == 2u || pin == 3u) {
+    /*
+     * GPO2 / GPO3: output-only pins.
+     * Both are gated by the single OP_EN2_3 bit (bit 13).
+     * Requesting input mode on these pins is invalid per the datasheet.
+     */
+    if (!is_output) {
+      return AD7175_ERR_PARAM; /* GPO2/GPO3 are output-only */
     }
+    reg_val |= GPIOCON_OP_EN2_3; /* enable both GPO2 and GPO3 output drivers */
+    if (pin == 2u) {
+      if (state)
+        reg_val |= GPIOCON_GP_DATA2;
+      else
+        reg_val &= ~GPIOCON_GP_DATA2;
+    } else {
+      if (state)
+        reg_val |= GPIOCON_GP_DATA3;
+      else
+        reg_val &= ~GPIOCON_GP_DATA3;
+    }
+
+  } else {
+    /* pin == 4: ERROR pin used as general-purpose output */
+    if (!is_output) {
+      return AD7175_ERR_PARAM; /* ERROR-pin input mode is a separate concern */
+    }
+    /* ERR_EN[10:9] = 0b11 selects general-purpose output mode */
+    reg_val |= GPIOCON_ERR_EN(0x3u);
+    if (state)
+      reg_val |= GPIOCON_ERR_DAT;
+    else
+      reg_val &= ~GPIOCON_ERR_DAT;
   }
 
-  /* Save back to local table state and stream across SPI to the hardware */
   ad7175_regs[REG_GPIOCON].value = reg_val;
   return ad7175_write_reg(dev, REG_GPIOCON);
 }

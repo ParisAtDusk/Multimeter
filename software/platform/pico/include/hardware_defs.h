@@ -60,13 +60,8 @@
 #define EN_CURR_SOURCE_PIN    4u
 #define BUZZER_PIN            7u
 
-typedef enum{
-  RELAY_ATT_300x  = REL_ATT_300x_PIN,
-  RELAY_ATT_10x   = REL_ATT_10x_PIN,
-  RELAY_ATT_4x    = REL_ATT_4x_PIN,
-  RELAY_ATT_1x    = REL_ATT_1x_PIN,
-  RELAY_SHUNT_100R = REL_SHUNT_100R_PIN,
-  RELAY_SHUNT_10k1 = REL_SHUNT_10k1_PIN
-} Rel_Pin_t;
-
+#define ADC_GPIO_CURR_SEL_A0            3u
+#define ADC_GPIO_CURR_SEL_A1            2u
+#define ADC_GPIO_TRMS_SOURCE_SEL_PIN    1u
+#define ADC_GPIO_10X_INPUT_GAIN         0u
 

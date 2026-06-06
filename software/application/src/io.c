@@ -1,8 +1,12 @@
 #include "io.h"
 #include "hal.h"
 #include "platform.h"
+#include "portmacro.h"
+#include "storage.h"
 #include <FreeRTOS.h>
 #include <semphr.h>
+#include <stdint.h>
+#include <string.h>
 #include <task.h>
 
 /* ── Shared state ────────────────────────────────────────────────────────── */
@@ -12,32 +16,36 @@ static QueueHandle_t s_btn_queue;
 static QueueHandle_t s_adc_queue;
 static SemaphoreHandle_t s_i2c_mutex;
 static SemaphoreHandle_t s_spi_mutex;
-static SemaphoreHandle_t s_adc_ready_sem;
+// static SemaphoreHandle_t s_adc_ready_sem;
 
 btn_state_t s_btn_prev[BTN_COUNT];
+static size_t s_combo_btns[2] = {0, 0};
+static bool s_combo_handled = false;
+
+static TaskHandle_t s_adc_task_handle;
 
 /* ── SPI / I2C mutex API ─────────────────────────────────────────────────── */
 
 void io_spi_acquire(void) { xSemaphoreTake(s_spi_mutex, portMAX_DELAY); }
 void io_spi_release(void) { xSemaphoreGive(s_spi_mutex); }
 
-static int locked_i2c_write(uint8_t addr, const uint8_t *buf, uint16_t len,
-                            void *ctx) {
-  (void)ctx;
-  xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
-  int rc = platform_i2c_write_raw(addr, buf, len, NULL);
-  xSemaphoreGive(s_i2c_mutex);
-  return rc;
-}
-
-static int locked_i2c_read(uint8_t addr, uint8_t *buf, uint16_t len,
-                           void *ctx) {
-  (void)ctx;
-  xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
-  int rc = platform_i2c_read_raw(addr, buf, len, NULL);
-  xSemaphoreGive(s_i2c_mutex);
-  return rc;
-}
+// static int locked_i2c_write(uint8_t addr, const uint8_t *buf, uint16_t len,
+//                             void *ctx) {
+//   (void)ctx;
+//   xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
+//   int rc = platform_i2c_write_raw(addr, buf, len, NULL);
+//   xSemaphoreGive(s_i2c_mutex);
+//   return rc;
+// }
+//
+// static int locked_i2c_read(uint8_t addr, uint8_t *buf, uint16_t len,
+//                            void *ctx) {
+//   (void)ctx;
+//   xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
+//   int rc = platform_i2c_read_raw(addr, buf, len, NULL);
+//   xSemaphoreGive(s_i2c_mutex);
+//   return rc;
+// }
 
 /* ── ADC queue API ───────────────────────────────────────────────────────── */
 
@@ -45,6 +53,7 @@ QueueHandle_t io_get_adc_queue(void) { return s_adc_queue; }
 
 bool io_adc_get_sample(int32_t *out) {
   return xQueuePeek(s_adc_queue, out, 0) == pdTRUE;
+  // return xQueueReceive(s_adc_queue, out, portMAX_DELAY) == pdTRUE;
 }
 
 /* ── Button scanning ─────────────────────────────────────────────────────── */
@@ -52,51 +61,91 @@ bool io_adc_get_sample(int32_t *out) {
 static void scan_buttons(void) {
   btn_state_t current[BTN_COUNT];
   platform_buttons_read_raw(current);
+
+  size_t now_pressed = 0;
+  for (size_t i = 0; i < BTN_COUNT; i++)
+    if (current[i] == BTN_PRESSED)
+      now_pressed++;
+
+  if (now_pressed >= 2 && s_combo_btns[1] == 0) {
+    size_t idx = 0;
+    for (size_t i = 0; i < BTN_COUNT && idx < 2; i++)
+      if (current[i] == BTN_PRESSED)
+        s_combo_btns[idx++] = i;
+  }
+
   for (size_t i = 0; i < BTN_COUNT; i++) {
-    if (current[i] == BTN_PRESSED && s_btn_prev[i] == BTN_RELEASED) {
-      // DEBUG("BTN %d pressed", i);
-      btn_event_t ev = {.button = i, .type = BTN_EVENT_PRESS};
-      xQueueSend(s_btn_queue, &ev, 0);
+    if (current[i] == BTN_RELEASED && s_btn_prev[i] == BTN_PRESSED) {
+      if (s_combo_btns[1] != 0 && !s_combo_handled) {
+        btn_event_t ev = {
+            .button = s_combo_btns[0],
+            .button2 = s_combo_btns[1],
+            .type = BTN_EVENT_COMBO,
+        };
+        xQueueSend(s_btn_queue, &ev, 0);
+        s_combo_handled = true;
+      } else if (s_combo_btns[1] == 0) {
+        btn_event_t ev = {.button = i, .type = BTN_EVENT_PRESS};
+        xQueueSend(s_btn_queue, &ev, 0);
+      }
     }
     s_btn_prev[i] = current[i];
+  }
+
+  if (now_pressed == 0) {
+    s_combo_btns[0] = 0;
+    s_combo_btns[1] = 0;
+    s_combo_handled = false;
   }
 }
 
 void vTaskScanButtons(void *arg) {
   (void)arg;
+  LOG("SCAN_BUTTONS stack watermark: %u words free\n",
+      uxTaskGetStackHighWaterMark(NULL));
   for (;;) {
     scan_buttons();
     vTaskDelay(pdMS_TO_TICKS(BTN_SCAN_INTERVAL_MS));
   }
 }
 
-bool io_buttons_get_event(btn_event_t *event) {
-  return xQueueReceive(s_btn_queue, event, 0) == pdTRUE;
+QueueHandle_t io_get_btn_queue(void) { return s_btn_queue; }
+
+bool io_buttons_get_event(btn_event_t *event, TickType_t timeout) {
+  return xQueueReceive(s_btn_queue, event, timeout) == pdTRUE;
+  // return xQueueReceive(s_btn_queue, event, 0) == pdTRUE;
 }
 
 /* ── Display helpers ─────────────────────────────────────────────────────── */
 
 static void display_draw_message(char *msg) { DISPLAY("%s", msg); }
 
-static void display_draw_measurement(char *primary, char *unit,
-                                     char *secondary) {
-  if (secondary)
-    DISPLAY("%s %s%s", primary, unit, secondary);
-  else
-    DISPLAY("%s %s", primary, unit);
+static void display_draw_measurement(char *primary, char *unit) {
+  DISPLAY("%s %s", primary, unit);
 }
 
 /* ── vTaskDisplay ────────────────────────────────────────────────────────── */
 
+static int s_scroll_offset = 0;
+static TickType_t s_last_scroll = 0;
+#define DISPLAY_MAX_CHARS 13
+#define DISPLAY_SCROLL_GAP 3
+
 void vTaskDisplay(void *arg) {
   (void)arg;
+  LOG("DISPLAY stack watermark: %u words free\n",
+      uxTaskGetStackHighWaterMark(NULL));
   DEBUG("TASK_DISPLAY START");
   DisplayFrame_t frame, current = {0};
 
+  set_display_brightness(storage_brightness_get());
   for (;;) {
+    io_spi_acquire();
+    platform_adc_stop_listen();
     if (xQueueReceive(s_display_queue, &frame, 0) == pdTRUE) {
+      s_scroll_offset = 0;
+      s_last_scroll = 0;
       if (frame.type == DISP_FRAME_MESSAGE && frame.message.duration_ms > 0) {
-        io_spi_acquire();
         display_draw_message(frame.message.msg);
         io_spi_release();
         vTaskDelay(pdMS_TO_TICKS(frame.message.duration_ms));
@@ -106,25 +155,38 @@ void vTaskDisplay(void *arg) {
       current = frame;
     }
 
-    io_spi_acquire();
     switch (current.type) {
     case DISP_FRAME_MEASUREMENT:
-      display_draw_measurement(current.meas.primary, current.meas.unit,
-                               current.meas.secondary);
+      display_draw_measurement(current.meas.primary, current.meas.unit);
       break;
-    case DISP_FRAME_MENU:
+    case DISP_FRAME_MESSAGE: {
+      int len = strlen(current.message.msg);
+      if (len > DISPLAY_MAX_CHARS) {
+        TickType_t now = xTaskGetTickCount();
+        if (now - s_last_scroll >= pdMS_TO_TICKS(300)) {
+          s_scroll_offset = (s_scroll_offset + 1) % (len + DISPLAY_SCROLL_GAP);
+          s_last_scroll = now;
+        }
+        char buf[DISPLAY_MAX_CHARS + 1];
+        for (int i = 0; i < 13; i++) {
+          int pos = (s_scroll_offset + i) % (len + 4);
+          buf[i] = (pos < len) ? current.message.msg[pos] : ' ';
+        }
+        buf[DISPLAY_MAX_CHARS] = '\0';
+        display_draw_message(buf);
+      } else {
+        s_scroll_offset = 0;
+        display_draw_message(current.message.msg);
+      }
       break;
+    }
     default:
       break;
     }
-    io_spi_release();
 
     platform_adc_start_listen();
-    vTaskDelay(pdMS_TO_TICKS(DISPLAY_REFRESH_RATE_MS));
-    platform_adc_stop_listen();
-
-    io_spi_acquire();
     io_spi_release();
+    vTaskDelay(pdMS_TO_TICKS(DISPLAY_REFRESH_RATE_MS));
   }
 }
 
@@ -132,11 +194,13 @@ void vTaskDisplay(void *arg) {
 
 void vTaskADC(void *arg) {
   (void)arg;
+  LOG("ADC stack watermark: %u words free\n",
+      uxTaskGetStackHighWaterMark(NULL));
   DEBUG("TASK_ADC START");
-
+  s_adc_task_handle = xTaskGetCurrentTaskHandle();
   for (;;) {
-    xSemaphoreTake(s_adc_ready_sem, portMAX_DELAY);
-
+    // xSemaphoreTake(s_adc_ready_sem, portMAX_DELAY);
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     io_spi_acquire();
     platform_adc_stop_listen(); /* IRQ off, MISO->PI, CS=HIGH */
     int32_t raw = platform_adc_read_raw();
@@ -151,13 +215,15 @@ void vTaskADC(void *arg) {
   }
 }
 
+void set_display_brightness(uint8_t b) { platform_set_display_brightness(b); }
+
 void DisplayFrameEnqueue(DisplayFrame_t *frame) {
   xQueueOverwrite(s_display_queue, frame);
 }
 
 void io_adc_notify_ready(void) {
   BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(s_adc_ready_sem, &woken);
+  vTaskNotifyGiveFromISR(s_adc_task_handle, &woken);
   portYIELD_FROM_ISR(woken);
 }
 
@@ -166,14 +232,12 @@ void io_adc_notify_ready(void) {
 void ioInit(void) {
   s_i2c_mutex = xSemaphoreCreateMutex();
   s_spi_mutex = xSemaphoreCreateMutex();
-  s_adc_ready_sem = xSemaphoreCreateBinary();
   s_btn_queue = xQueueCreate(BTN_QUEUE_LEN, sizeof(btn_event_t));
   s_display_queue = xQueueCreate(1, sizeof(DisplayFrame_t));
   s_adc_queue = xQueueCreate(4, sizeof(int32_t));
 
   configASSERT(s_i2c_mutex);
   configASSERT(s_spi_mutex);
-  configASSERT(s_adc_ready_sem);
   configASSERT(s_btn_queue);
   configASSERT(s_display_queue);
   configASSERT(s_adc_queue);

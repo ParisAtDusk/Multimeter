@@ -139,6 +139,10 @@ pico_generate_pio_header(wiznet_port
         platform/pico/platform.c 
         application/src/multimeter_state.c 
         application/src/io.c 
+        application/src/flash.c 
+        application/src/cal.c 
+        application/src/storage.c 
+        application/src/menu.c
     )
 
     add_dependencies(${PROJECT_NAME} generate_web_page)
@@ -155,11 +159,16 @@ pico_generate_pio_header(wiznet_port
         max7219 rp2040_spi pico_stdlib hardware_spi hardware_i2c pcf8574 tca9535 hardware_pio
         FreeRTOS-Kernel FreeRTOS-Kernel-Heap4 scpi wiznet_port wiznet_ioLibrary platform_pico ad7175
     )
+
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        -Wunused-variable
+        -Wall
+      )
     target_sources(${PROJECT_NAME} PRIVATE
     ${IOLIBRARY_DIR}/Internet/httpServer/httpServer.c
     ${IOLIBRARY_DIR}/Internet/httpServer/httpUtil.c
     ${IOLIBRARY_DIR}/Internet/httpServer/httpParser.c
-)
+    )
 
     pico_enable_stdio_usb(${PROJECT_NAME}  1)
     pico_enable_stdio_uart(${PROJECT_NAME} 0)
