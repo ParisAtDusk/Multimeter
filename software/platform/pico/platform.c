@@ -79,13 +79,25 @@ static const uint8_t BTN_MAP[BTN_COUNT] = {
 int platform_i2c_write_raw(uint8_t addr, const uint8_t *buf, uint16_t len,
                            void *ctx) {
   (void)ctx;
-  int ret = i2c_write_blocking(HW_I2C_INST, addr, buf, len, false);
+  int ret = i2c_write_blocking_until(HW_I2C_INST, addr, buf, len, false,
+                                     make_timeout_time_ms(10));
+  if (ret == PICO_ERROR_TIMEOUT || ret == PICO_ERROR_GENERIC) {
+    i2c_init(HW_I2C_INST, 100000);
+    DEBUG("I2C WRITE TIMEOUT, reset");
+    return -1;
+  }
   return (ret == (int)len) ? 0 : -1;
 }
 
 int platform_i2c_read_raw(uint8_t addr, uint8_t *buf, uint16_t len, void *ctx) {
   (void)ctx;
-  int ret = i2c_read_blocking(HW_I2C_INST, addr, buf, len, false);
+  int ret = i2c_read_blocking_until(HW_I2C_INST, addr, buf, len, false,
+                                    make_timeout_time_ms(10));
+  if (ret == PICO_ERROR_TIMEOUT || ret == PICO_ERROR_GENERIC) {
+    i2c_init(HW_I2C_INST, 100000);
+    DEBUG("I2C READ TIMEOUT, reset");
+    return -1;
+  }
   return (ret == (int)len) ? 0 : -1;
 }
 
@@ -100,6 +112,7 @@ static void init_i2c(void) {
 }
 
 static void scan_i2c(void) {
+  // return; // TODO: Detect I2C hang and reset controller
   uint8_t buf;
   int found = 0;
   for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
@@ -135,12 +148,12 @@ static void ethernet_init(void) {
   wiz_NetInfo check;
   ctlnetwork(CN_GET_NETINFO, &check);
   wizchip_check();
-  printf("IP readback: %d.%d.%d.%d\n", check.ip[0], check.ip[1], check.ip[2],
-         check.ip[3]);
+  LOG("IP readback: %d.%d.%d.%d\n", check.ip[0], check.ip[1], check.ip[2],
+      check.ip[3]);
 
   uint8_t link;
   ctlwizchip(CW_GET_PHYLINK, &link);
-  printf("LINK=%d SR0=%02X\n", link, getSn_SR(0));
+  LOG("LINK=%d SR0=%02X\n", link, getSn_SR(0));
   sleep_ms(500);
 }
 
@@ -235,12 +248,12 @@ static ad7175_err_t platform_spi_transfer(const uint8_t *tx_buf,
   int n = spi_write_read_blocking(spi1, tx_buf, rx_buf, len);
   _adc_cs_deselect();
 
-  if (len == 5) {
-    uint8_t buf[4] = {tx_buf[0], rx_buf[1], rx_buf[2], rx_buf[3]};
-    uint8_t crc = ad7175_compute_crc(buf, 4);
-    LOG("calc: %02X expected: %02X match: %d\n", crc, rx_buf[4],
-        crc == rx_buf[4]);
-  }
+  // if (len == 5) {
+  //   uint8_t buf[4] = {tx_buf[0], rx_buf[1], rx_buf[2], rx_buf[3]};
+  //   uint8_t crc = ad7175_compute_crc(buf, 4);
+  //   LOG("calc: %02X expected: %02X match: %d\n", crc, rx_buf[4],
+  //       crc == rx_buf[4]);
+  // }
 
   return (n == (int)len) ? AD7175_OK : AD7175_ERR_SPI;
 }
@@ -295,12 +308,13 @@ void platform_set_sampling_rate(bool rate) {
   } else {
     err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC3, true, ODR_1000);
   }
-  LOG("set_sampling_rate err: %d\n", err);
-  ad7175_read_reg(&adc, REG_FILTCON0);
-  LOG("FILTCON0: 0x%08lX\n", ad7175_regs[REG_FILTCON0].value);
+  if (err != AD7175_OK)
+    LOG("set_sampling_rate err: %d\n", err);
   ad7175_regs[REG_ADC_MODE].value &= ~ADCMODE_MODE(0x7u);
   ad7175_regs[REG_ADC_MODE].value |= ADCMODE_MODE(ADCMODE_CONTINUOUS);
-  ad7175_write_reg(&adc, REG_ADC_MODE);
+  err = ad7175_write_reg(&adc, REG_ADC_MODE);
+  if (err != AD7175_OK)
+    LOG("set_sampling_rate err: %d\n", err);
 }
 
 static volatile bool s_drdy_fired = false;
@@ -431,10 +445,6 @@ void platform_init(void) {
   }
 
   platform_peripherals_init();
-  LOG("INTF_MODE: 0x%04lX\n", ad7175_regs[REG_INTF_MODE].value);
-  uint8_t buf[] = {0x44, 0x7E, 0x67, 0x00};
-  uint8_t crc = ad7175_compute_crc(buf, 4);
-  LOG("CRC: %02X\n", crc);
 
   return;
 }

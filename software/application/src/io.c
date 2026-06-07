@@ -2,6 +2,7 @@
 #include "hal.h"
 #include "platform.h"
 #include "portmacro.h"
+#include "projdefs.h"
 #include "storage.h"
 #include <FreeRTOS.h>
 #include <semphr.h>
@@ -24,10 +25,21 @@ static bool s_combo_handled = false;
 
 static TaskHandle_t s_adc_task_handle;
 
+typedef struct {
+  bool disable_all;
+  btn_led_t led;
+  led_state_t state;
+} led_request_t;
+
+static QueueHandle_t s_led_queue;
+
 /* ── SPI / I2C mutex API ─────────────────────────────────────────────────── */
 
 void io_spi_acquire(void) { xSemaphoreTake(s_spi_mutex, portMAX_DELAY); }
 void io_spi_release(void) { xSemaphoreGive(s_spi_mutex); }
+
+void io_i2c_acquire(void) { xSemaphoreTake(s_i2c_mutex, portMAX_DELAY); }
+void io_i2c_release(void) { xSemaphoreGive(s_i2c_mutex); }
 
 // static int locked_i2c_write(uint8_t addr, const uint8_t *buf, uint16_t len,
 //                             void *ctx) {
@@ -61,7 +73,6 @@ bool io_adc_get_sample(int32_t *out) {
 static void scan_buttons(void) {
   btn_state_t current[BTN_COUNT];
   platform_buttons_read_raw(current);
-
   size_t now_pressed = 0;
   for (size_t i = 0; i < BTN_COUNT; i++)
     if (current[i] == BTN_PRESSED)
@@ -99,12 +110,59 @@ static void scan_buttons(void) {
   }
 }
 
+void SetLed(btn_led_t led, led_state_t state) {
+  led_request_t req = {.disable_all = false, .led = led, .state = state};
+
+  // return;
+  xQueueSend(s_led_queue, &req, 0);
+}
+
+void DisableAllLeds(void) {
+  led_request_t req = {.disable_all = true};
+
+  // return;
+  xQueueSend(s_led_queue, &req, 0);
+}
+
+void SetSamplingRate(SamplingRate_t s) {
+
+  io_spi_acquire();
+  platform_adc_stop_listen();
+  if (s == SAMPLING_1000SPS)
+    platform_set_sampling_rate(1);
+  else
+    platform_set_sampling_rate(0);
+  platform_adc_start_listen();
+  io_spi_release();
+}
+
+void vTaskUpdateLeds(void *arg) {
+  (void)arg;
+
+  led_request_t req;
+  for (;;) {
+    if (xQueueReceive(s_led_queue, &req, portMAX_DELAY) == pdPASS) {
+      io_i2c_acquire();
+      if (req.disable_all) {
+        platform_disable_all_leds();
+      } else {
+        platform_led_set(req.led, req.state);
+      }
+      io_i2c_release();
+    }
+  }
+}
+
 void vTaskScanButtons(void *arg) {
   (void)arg;
   LOG("SCAN_BUTTONS stack watermark: %u words free\n",
       uxTaskGetStackHighWaterMark(NULL));
+
   for (;;) {
+
+    io_i2c_acquire();
     scan_buttons();
+    io_i2c_release();
     vTaskDelay(pdMS_TO_TICKS(BTN_SCAN_INTERVAL_MS));
   }
 }
@@ -138,7 +196,11 @@ void vTaskDisplay(void *arg) {
   DEBUG("TASK_DISPLAY START");
   DisplayFrame_t frame, current = {0};
 
+  io_spi_acquire();
+  platform_adc_stop_listen();
   set_display_brightness(storage_brightness_get());
+  platform_adc_start_listen();
+  io_spi_release();
   for (;;) {
     io_spi_acquire();
     platform_adc_stop_listen();
@@ -235,7 +297,9 @@ void ioInit(void) {
   s_btn_queue = xQueueCreate(BTN_QUEUE_LEN, sizeof(btn_event_t));
   s_display_queue = xQueueCreate(1, sizeof(DisplayFrame_t));
   s_adc_queue = xQueueCreate(4, sizeof(int32_t));
+  s_led_queue = xQueueCreate(16, sizeof(led_request_t));
 
+  configASSERT(s_led_queue);
   configASSERT(s_i2c_mutex);
   configASSERT(s_spi_mutex);
   configASSERT(s_btn_queue);

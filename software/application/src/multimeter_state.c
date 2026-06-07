@@ -143,26 +143,26 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
 }
 
 static void update_btn_led(MeasurementConfig_t *meas) {
-  platform_disable_all_leds();
+  DisableAllLeds();
   if (meas->hold)
-    platform_led_set(led_hold, led_on);
+    SetLed(led_hold, led_on);
   switch (meas->type) {
   case Meas_Voltage:
-    platform_led_set(led_voltage, led_on);
+    SetLed(led_voltage, led_on);
     break;
   case Meas_Ohms:
-    platform_led_set(led_ohms, led_on);
+    SetLed(led_ohms, led_on);
     break;
   case Meas_Diode:
   case Meas_Cont:
-    platform_led_set(led_cont_diode, led_on);
+    SetLed(led_cont_diode, led_on);
     break;
   case Meas_4W:
-    platform_led_set(led_4W, led_on);
+    SetLed(led_4W, led_on);
     break;
   case Meas_mA:
   case Meas_A:
-    platform_led_set(led_mA_A, led_on);
+    SetLed(led_mA_A, led_on);
     break;
   default:
     break;
@@ -208,34 +208,37 @@ void vTaskTakeMeasurement(void *arg) {
     dev_state_get(&s);
     config = s.meas_config;
 
-    if (s.state == STATE_MEASURE) {
-
-      if (config.type == Meas_Cont)
-        x = 10;
-      else
-        x = 50;
-
-      if (!config.hold && io_adc_get_sample(&raw_adc_input)) {
-        double raw_volts = AD7175_COUNTS_TO_VOLTS(raw_adc_input);
-        v_cal = cal_apply(raw_volts, &config);
-        v_sum += v_cal;
-        i++;
-        if (i >= x) {
-          i = 0;
-          double v_avg = v_sum / x;
-          v_sum = 0.0;
-          ComputeResult(&config, &result, v_avg);
-        }
-        if (result.value <= 50 && config.type == Meas_Cont) {
-          platform_buzzer(true);
-        } else {
-          platform_buzzer(false);
-        }
-        result.overload = check_overload(&config, result.value);
-        format_result(&config, &result, frame.meas.primary, frame.meas.unit);
-        DisplayFrameEnqueue(&frame);
-      }
+    if (s.state != STATE_MEASURE || config.hold) {
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
     }
+
+    if (!io_adc_get_sample(&raw_adc_input))
+      continue;
+
+    if (config.type == Meas_Cont)
+      x = 10;
+    else
+      x = 50;
+
+    double raw_volts = AD7175_COUNTS_TO_VOLTS(raw_adc_input);
+    v_cal = cal_apply(raw_volts, &config);
+    v_sum += v_cal;
+    i++;
+    if (i >= x) {
+      i = 0;
+      double v_avg = v_sum / x;
+      v_sum = 0.0;
+      ComputeResult(&config, &result, v_avg);
+    }
+    if (result.value <= 50 && config.type == Meas_Cont) {
+      platform_buzzer(true);
+    } else {
+      platform_buzzer(false);
+    }
+    result.overload = check_overload(&config, result.value);
+    format_result(&config, &result, frame.meas.primary, frame.meas.unit);
+    DisplayFrameEnqueue(&frame);
     // vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
   }
 }
@@ -536,9 +539,9 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
     cur.hold = false; // disable hold at function change
   config_init_cal(&cur);
   if (cur.type == Meas_Cont) {
-    platform_set_sampling_rate(1);
+    SetSamplingRate(SAMPLING_1000SPS);
   } else {
-    platform_set_sampling_rate(0);
+    SetSamplingRate(SAMPLING_16SPS);
   }
 
   r.meas_config = cur;
@@ -604,8 +607,8 @@ void vTaskUpdateState(void *arg) {
           } else if (btn_ev.type == BTN_EVENT_COMBO) { // 2 buttons pressed at once
             if (btn_ev.button == BTN_SEL && btn_ev.button2 == BTN_HOLD) { // Shift button
               platform_disable_all_leds();
-              platform_led_set(led_hold, led_on);
-              platform_led_set(led_sel, led_on);
+              SetLed(led_hold, led_on);
+              SetLed(led_sel, led_on);
               s_btn_shift = true;
             }
           } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true && btn_ev.button == BTN_SEL) { // Shift -> SEL = Go into menu

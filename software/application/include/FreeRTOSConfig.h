@@ -31,7 +31,7 @@
 /* Debug */
 #define configUSE_TRACE_FACILITY                1
 #define configUSE_STATS_FORMATTING_FUNCTIONS    1
-#define configGENERATE_RUN_TIME_STATS           0
+#define configGENERATE_RUN_TIME_STATS           1 // <- stats
 
 /* Co-routines */
 #define configUSE_CO_ROUTINES                   0
@@ -78,4 +78,8 @@
 /* Required by Pico port */
 #define configENABLE_BACKWARD_COMPATIBILITY     0
 #define configASSERT( x )    if( ( x ) == 0 ) { portDISABLE_INTERRUPTS(); for(;;); }
+
+#define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS()   // <- stats
+#define portGET_RUN_TIME_COUNTER_VALUE()    (*((volatile uint32_t*)0x4005400C))
+// #define portGET_RUN_TIME_COUNTER_VALUE()      ((uint32_t)time_us_32()) // <- stats 
 #endif /* FREERTOS_CONFIG_H */

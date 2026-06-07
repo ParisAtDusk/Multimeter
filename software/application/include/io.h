@@ -7,13 +7,19 @@
 #include <stdint.h>
 
 #define BTN_SCAN_INTERVAL_MS 50u
-#define DISPLAY_REFRESH_RATE_MS 100u
+#define DISPLAY_REFRESH_RATE_MS 200u
 
 typedef enum {
   BTN_EVENT_PRESS,
   BTN_EVENT_LONG_PRESS, // Not used for now
   BTN_EVENT_COMBO,
 } btn_event_type_t;
+
+typedef enum {
+  SAMPLING_5SPS,
+  SAMPLING_16SPS,
+  SAMPLING_1000SPS,
+} SamplingRate_t;
 
 typedef struct {
   size_t button; /* 0-based: 0=BTN1, 1=BTN2, etc. */
@@ -28,7 +34,7 @@ typedef enum {
   DISP_FRAME_MENU,
 } DisplayFrameType_t;
 
-enum btn_led {
+typedef enum {
   led_voltage = 0,
   led_ohms,
   led_cont_diode,
@@ -39,12 +45,12 @@ enum btn_led {
   led_up,
   led_auto,
   led_down,
-};
+} btn_led_t;
 
-enum led_state {
+typedef enum {
   led_off = 0,
   led_on = 1,
-};
+} led_state_t;
 
 typedef struct {
   DisplayFrameType_t type;
@@ -71,7 +77,11 @@ void io_adc_notify_ready(void);
 void DisplayFrameEnqueue(DisplayFrame_t *frame);
 void vTaskDisplay(void *arg);
 void vTaskScanButtons(void *arg);
+void vTaskUpdateLeds(void *arg);
 void vTaskADC(void *arg);
 void ioInit(void);
 QueueHandle_t io_get_btn_queue(void);
 void set_display_brightness(uint8_t b);
+void SetSamplingRate(SamplingRate_t s);
+void DisableAllLeds();
+void SetLed(btn_led_t led, led_state_t state);
