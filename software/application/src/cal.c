@@ -1,5 +1,6 @@
 // cal.c
 #include "cal.h"
+#include "multimeter_state.h"
 #include "storage.h"
 #include <stdint.h>
 
@@ -38,11 +39,10 @@ const cal_point_t *cal_resolve(const cal_table_t *cal, const MeasurementConfig_t
     case Meas_Cont:
         return &cal->voltage_dc[c->cal.voltage.voltage_range];
     case Meas_4W:    return &cal->res_4W_vin;
-    case Meas_A:
-    case Meas_mA:    
+    case Meas_Current:    
       return (c->waveform == DC)
-            ? &cal->current[c->cal.current.current_range]
-            : &cal->current_A_ac;
+            ? &cal->current_dc[c->cal.current.current_range]
+            : &cal->current_ac[c->cal.current.current_range];
     default:         return NULL;
     }
 }

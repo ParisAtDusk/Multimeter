@@ -306,7 +306,8 @@ void platform_set_sampling_rate(bool rate) {
     err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
                                        ENHFILT_16SPS_90DB);
   } else {
-    err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC3, true, ODR_1000);
+    err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC5_SINC1, true,
+                            ODR_200);
   }
   if (err != AD7175_OK)
     LOG("set_sampling_rate err: %d\n", err);

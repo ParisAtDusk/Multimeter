@@ -1,6 +1,7 @@
 #include "flash.h"
 #include "hardware/flash.h"
 #include "hardware/sync.h"
+#include "pico/flash.h"
 // #include "pico/multicore.h"
 #include <string.h>
 
@@ -15,16 +16,26 @@ void flash_storage_read(void *dst, size_t len) {
   memcpy(dst, (const void *)FLASH_CAL_ADDR, len);
 }
 
-void flash_storage_write(const void *src, size_t len) {
+typedef struct {
+  const void *src;
+  size_t len;
+} flash_write_params_t;
 
+static void __not_in_flash("flash_storage") flash_write_core(void *param) {
   static uint8_t buf[4096];
-  memset(buf, 0xFF, sizeof(buf));
-  memcpy(buf, src, len);
+  flash_write_params_t *p = (flash_write_params_t *)param;
 
-  // multicore_lockout_start_blocking();
-  uint32_t ints = save_and_disable_interrupts();
+  memset(buf, 0xFF, sizeof(buf));
+  memcpy(buf, p->src, p->len);
   flash_range_erase(FLASH_CAL_OFFSET, 4096u);
   flash_range_program(FLASH_CAL_OFFSET, buf, 4096u);
-  restore_interrupts(ints);
-  // multicore_lockout_end_blocking();
+}
+
+void flash_storage_write(const void *src, size_t len) {
+  flash_write_params_t params = {
+      .src = src,
+      .len = len,
+  };
+  int rc = flash_safe_execute(flash_write_core, &params, UINT32_MAX);
+  hard_assert(rc == PICO_OK);
 }

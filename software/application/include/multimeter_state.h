@@ -37,8 +37,7 @@ typedef enum {
   Meas_Diode,
   Meas_Cont,
   Meas_4W,
-  Meas_mA,
-  Meas_A,
+  Meas_Current,
 } MeasurementType;
 
 typedef enum {
@@ -86,7 +85,7 @@ typedef struct {
 
 typedef struct {
   MeasurementType type;
-  WaveformType waveform; // TODO: Tidy all this shit up
+  WaveformType waveform;
   union {
     cal_cfg_voltage_t     voltage;
     cal_cfg_resistance_t  resistance;

@@ -63,11 +63,6 @@ typedef struct {
       char msg[20];
       uint32_t duration_ms; // 0 = keep up to next frame
     } message;
-    // struct {
-    //   char title[20];
-    //   char items[4][20];
-    //   uint8_t selected;
-    // } menu;
   };
 } DisplayFrame_t;
 
@@ -85,3 +80,4 @@ void set_display_brightness(uint8_t b);
 void SetSamplingRate(SamplingRate_t s);
 void DisableAllLeds();
 void SetLed(btn_led_t led, led_state_t state);
+void SaveSettings();

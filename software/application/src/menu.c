@@ -80,10 +80,8 @@ static bool menu_main_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
       menu_push(ctx, menu_brightness_handler);
       break;
     case MAIN_SAVE:
-        storage_save();
-        vTaskSuspendAll();
+        SaveSettings();
         show("SAVED");
-        xTaskResumeAll();
         return true;
     break;
     case MAIN_EXIT:

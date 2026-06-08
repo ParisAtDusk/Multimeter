@@ -289,6 +289,8 @@ void io_adc_notify_ready(void) {
   portYIELD_FROM_ISR(woken);
 }
 
+void SaveSettings() { storage_save(); }
+
 /* ── ioInit ──────────────────────────────────────────────────────────────── */
 
 void ioInit(void) {

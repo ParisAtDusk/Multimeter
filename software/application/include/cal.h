@@ -13,8 +13,8 @@ typedef struct {
   cal_point_t voltage_dc[VOLTAGE_RANGE_COUNT];
   cal_point_t voltage_ac[VOLTAGE_RANGE_COUNT];
   cal_point_t res_4W_vin;
-  cal_point_t current[CURR_RANGE_COUNT];
-  cal_point_t current_A_ac;
+  cal_point_t current_dc[CURR_RANGE_COUNT];
+  cal_point_t current_ac[CURR_RANGE_COUNT]; // This hardware has only 1 AC range
   uint32_t current_source_nA[RES_RANGE_COUNT];
   uint32_t magic;
   uint32_t checksum;

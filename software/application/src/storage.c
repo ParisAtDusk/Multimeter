@@ -1,11 +1,12 @@
 // storage.c
 #include "storage.h"
 #include "flash.h"
+#include "hal.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#define STORAGE_MAGIC 0xDEADF001u
+#define STORAGE_MAGIC 0xDEADF002u
 
 static persistent_storage_t g_storage;
 
@@ -21,11 +22,11 @@ static const net_config_t s_net_default = {
 
 static const cal_table_t s_cal_default = {
   .voltage_dc = {
-    {.gain = 0.1, .offset = -0.000305},
-    {.gain = 1.003406, .offset = -0.00036},
-    {.gain = 4.5427, .offset = -0.00046},
-    {.gain = 10.2208, .offset = -0.0008},
-    {.gain = 300.0, .offset = -0.012},
+    {.gain = 0.1,       .offset = -0.000305},     // 250mV
+    {.gain = 1.003406,  .offset = -0.00036}, // 2.5V
+    {.gain = 4.5427,    .offset = -0.00046},   // 10V
+    {.gain = 10.2208,   .offset = -0.0008},   // 25V
+    {.gain = 300.0,     .offset = -0.012},      // 750V
   },
   .voltage_ac = {
     {.gain = 0.1, .offset = 0.0057},
@@ -48,12 +49,16 @@ static const cal_table_t s_cal_default = {
     1002000,
   },
   .res_4W_vin  = {.gain = 1000.0, .offset = 0.0},
-  .current = {
-    {.gain = 1.0, .offset = 0.0},
-    {.gain = 1.0, .offset = 0.0},
+  .current_dc = {
+    {.gain = 0.000100814015355, .offset = 0.0000000008},     // 250uA range
+    {.gain = 0.0421494467382, .offset = 0.0000004},     // 100mA range 
     {.gain = 1.0, .offset = 0.0023},  // DC 25A range
   },
-  .current_A_ac = {.gain = 1.0, .offset = 0.0},
+  .current_ac = {
+    {.gain = 1.0, .offset = 0.0}, // NOT USED
+    {.gain = 1.0, .offset = 0.0}, // NOT USED
+    {.gain = 1.0, .offset = 0.0}, // AC 25A range
+  },
 };
 
 // clang-format on
@@ -77,19 +82,21 @@ static bool storage_verify(const persistent_storage_t *s) {
 }
 
 void storage_load(void) {
-  // flash_storage_read(&tmp, sizeof(tmp));
-  // if (storage_verify(&tmp)) {
-  //   g_storage = tmp;
-  // } else {
-  memset(&g_storage, 0, sizeof(g_storage));
-  g_storage.magic = STORAGE_MAGIC;
-  g_storage.cal = s_cal_default;
-  g_storage.net = s_net_default;
-  g_storage.brightness = 0xFF;
-  // }
+  persistent_storage_t tmp;
+  flash_storage_read(&tmp, sizeof(tmp));
+  if (storage_verify(&tmp)) {
+    g_storage = tmp;
+  } else {
+    memset(&g_storage, 0, sizeof(g_storage));
+    g_storage.magic = STORAGE_MAGIC;
+    g_storage.cal = s_cal_default;
+    g_storage.net = s_net_default;
+    g_storage.brightness = 0xFF;
+  }
 }
 
 void storage_save(void) {
+  _Static_assert(sizeof(persistent_storage_t) <= 4096, "storage too large");
   g_storage.magic = STORAGE_MAGIC;
   g_storage.checksum = storage_checksum(&g_storage);
   flash_storage_write(&g_storage, sizeof(g_storage));

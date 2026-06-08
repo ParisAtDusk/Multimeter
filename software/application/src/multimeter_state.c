@@ -38,24 +38,24 @@ static bool check_overload(const MeasurementConfig_t *c, double value) {
         case VRange_750V:  return value >  740.0 || value < -740.0;
         default:           return false;
         }
-    case Meas_Diode:   return value > 5.0;
+    case Meas_Diode:   return value > 7.0;
     case Meas_Ohms:
     case Meas_Cont:
         switch (c->cal.resistance.resistance_range) {
-        case Res_200R_Range:  return value > 200.0;
-        case Res_2k_Range:    return value > 2000.0;
-        case Res_20k_Range:   return value > 20000.0;
-        case Res_200k_Range:  return value > 200000.0;
-        case Res_2M_Range:    return value > 2000000.0;
+        case Res_200R_Range:  return value > 240.0;
+        case Res_2k_Range:    return value > 2400.0;
+        case Res_20k_Range:   return value > 24000.0;
+        case Res_200k_Range:  return value > 240000.0;
+        case Res_2M_Range:    return value > 2400000.0;
         default:              return false;
         }
-    case Meas_mA:
+    case Meas_Current:
         switch (c->cal.current.current_range) {
-        case IRange_250uA:  return value > 0.000249;
-        case IRange_100mA:  return value > 0.99;
+        case IRange_250uA:  return value > 250.0;
+        case IRange_100mA:  return value > 100.0;
+        case IRange_25A:    return value > 25.0;
         default:            return false;
         }
-    case Meas_A:   return value > 25.0;
     default:       return false;
     }
 }
@@ -77,15 +77,32 @@ typedef struct {
 static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
                           char *primary, char *unit) {
 
-  int resol = 0;
+  // int resol = 0;
+
+  // TODO: Fix this mess. Add resolution parameters, standardize calibration and
+  // things to use basic units (not uA and mA, just A. Display function should
+  // then translate it based on range). Get rid of separate Meas_mA and Meas_A
+  // and just make Meas_Current
 
   // clang-format off
-  static const size_t voltage_resol[] = {
-    [VRange_250m] = 3,
-    [VRange_2V5]  = 5,
-    [VRange_10V]  = 4,
-    [VRange_25V]  = 4,
-    [VRange_750V] = 3,
+  // static const size_t voltage_resol[] = {
+  //   [VRange_250m] = 3,
+  //   [VRange_2V5]  = 5,
+  //   [VRange_10V]  = 4,
+  //   [VRange_25V]  = 4,
+  //   [VRange_750V] = 3,
+  // };
+  static const res_fmt_t s_vol_fmt[] = {
+    [VRange_250m] = {1e-3,  3,"mV"},
+    [VRange_2V5]  = {1.0, 5,"V"},
+    [VRange_10V]  = {1.0,  4, "V"},
+    [VRange_25V]  = {1.0,  4, "V"},
+    [VRange_750V]  = {1.0,  3, "V"},
+  };
+  static const res_fmt_t s_cur_fmt[] = {
+    [IRange_250uA] = {1e6, 4, "uA"},
+    [IRange_100mA] = {1e3, 4, "mA"},
+    [IRange_25A]   = {1.0, 4,"A"},
   };
   static const res_fmt_t s_res_fmt[] = {
     [Res_200R_Range]  = { 1.0,  3, "Ohm"  },
@@ -94,27 +111,27 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
     [Res_200k_Range]  = { 1e-3, 4, "kOhm" },
     [Res_2M_Range]    = { 1e-6, 6, "MOhm" },
   };
-  // clang-format on
 
-  resol = voltage_resol[c->cal.voltage.voltage_range];
+  // resol = voltage_resol[c->cal.voltage.voltage_range];
 
-  if (r->overload) {
-    snprintf(primary, 16, "OL");
-  } else if (c->type == Meas_Voltage) {
-    if (c->cal.voltage.voltage_range == VRange_250m)
-      snprintf(primary, 16, "%.*f", (int)resol, r->value * 1000.0);
-    else
-      snprintf(primary, 16, "%.*f", (int)resol, r->value);
-  } else {
-    snprintf(primary, 16, "%.4f", r->value);
-  }
+  // if (r->overload) {
+  //   snprintf(primary, 16, "OL");
+  //   return;
+  // } else if (c->type == Meas_Voltage) {
+  //   if (c->cal.voltage.voltage_range == VRange_250m)
+  //     snprintf(primary, 16, "%.*f", (int)resol, r->value * 1000.0);
+  //   else
+  //     snprintf(primary, 16, "%.*f", (int)resol, r->value);
+  // } else {
+  //   snprintf(primary, 16, "%.5f", r->value);
+  // }
 
   switch (c->type) {
   case Meas_Voltage:
-    if (c->cal.voltage.voltage_range == VRange_250m) {
-      snprintf(unit, 8, "mV%s", c->waveform == AC ? "AC" : "DC");
-    } else {
-      snprintf(unit, 8, "V%s", c->waveform == AC ? "AC" : "DC");
+  case Meas_Diode:{
+    const res_fmt_t *f = &s_vol_fmt[c->cal.voltage.voltage_range];
+    snprintf(primary, 16, "%.*f", f->resol, r->value * f->scale);
+    snprintf(unit, 8, "%s%s", f->unit, (c->waveform == DC) ? "DC" : "AC");
     }
     break;
   case Meas_Ohms:
@@ -122,25 +139,25 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
     const res_fmt_t *f = &s_res_fmt[c->cal.resistance.resistance_range];
     snprintf(primary, 16, "%.*f", f->resol, r->value * f->scale);
     snprintf(unit, 8, "%s", f->unit);
+    }
     break;
-  }
+  case Meas_Current:{
+    const res_fmt_t *f = &s_cur_fmt[c->cal.current.current_range];
+    snprintf(primary, 16, "%.*f", f->resol, r->value * f->scale);
+    snprintf(unit, 8, "%s", (c->waveform == DC) ? f->unit : "AAC");
+    }
+    break;
   case Meas_4W:
     snprintf(unit, 8, "mOhm");
-    break;
-  case Meas_mA:
-    snprintf(unit, 8, "mADC"); // mA are DC only - hardware restriction
-    break;
-  case Meas_A:
-    snprintf(unit, 8, "A%s", c->waveform == AC ? "AC" : "DC");
-    break;
-  case Meas_Diode:
-    snprintf(unit, 8, "V");
     break;
   default:
     snprintf(unit, 8, "?");
     break;
   }
+  if (r->overload)
+    snprintf(primary, 16, "OL");
 }
+// clang-format on
 
 static void update_btn_led(MeasurementConfig_t *meas) {
   DisableAllLeds();
@@ -160,8 +177,7 @@ static void update_btn_led(MeasurementConfig_t *meas) {
   case Meas_4W:
     SetLed(led_4W, led_on);
     break;
-  case Meas_mA:
-  case Meas_A:
+  case Meas_Current:
     SetLed(led_mA_A, led_on);
     break;
   default:
@@ -230,11 +246,11 @@ void vTaskTakeMeasurement(void *arg) {
       double v_avg = v_sum / x;
       v_sum = 0.0;
       ComputeResult(&config, &result, v_avg);
-    }
-    if (result.value <= 50 && config.type == Meas_Cont) {
-      platform_buzzer(true);
-    } else {
-      platform_buzzer(false);
+      if (result.value <= 50 && config.type == Meas_Cont) {
+        platform_buzzer(true);
+      } else {
+        platform_buzzer(false);
+      }
     }
     result.overload = check_overload(&config, result.value);
     format_result(&config, &result, frame.meas.primary, frame.meas.unit);
@@ -259,7 +275,7 @@ void vTaskTakeMeasurement(void *arg) {
 typedef struct {
     AdcInput_t        adc_input;
     bool              gain_10x;
-    Shunt_t           shunt;              // ignore if type != Meas_mA
+    Shunt_t           shunt;              // ignore if type != Meas_Current
 } hw_cfg_input_t;
 
 typedef struct{
@@ -284,8 +300,9 @@ static const VoltageRange_t s_res_to_vrange[] = {
     [Res_2M_Range]    = VRange_2V5,
 };
 
-#define DIODE_VOLTAGE_RANGE  VRange_10V
-#define CONT_VOLTAGE_RANGE   VRange_250m
+#define DIODE_VOLTAGE_RANGE   VRange_10V
+#define CONT_VOLTAGE_RANGE    VRange_250m
+#define CONT_RES_RANGE        Res_200R_Range
 
 // ------- Voltage -------
 static const hw_cfg_input_t s_hw_voltage_dc[] = {
@@ -330,35 +347,12 @@ static const hw_cfg_curr_source s_hw_curr_source_fixed = {
     .curr_source_en  = true,
 };
 
-// ------- Single range modes -------
-// static const hw_cfg_input_t s_hw_4W    = { ADC_INPUT_4W };
-
-
-// static const hw_cfg_input_t *hw_resolve(const MeasurementConfig_t *c) {
-//     switch (c->type) {
-//     case Meas_Voltage:
-//         return (c->waveform == AC)
-//             ? &s_hw_voltage_ac[c->cal.voltage.voltage_range]
-//             : &s_hw_voltage_dc[c->cal.voltage.voltage_range];
-//     case Meas_Diode:
-//     case Meas_Cont:
-//         return &s_hw_voltage_dc[c->cal.voltage.voltage_range];
-//     case Meas_Ohms:
-//         return &s_hw_voltage_dc[c->cal.resistance.voltage_range];
-//     case Meas_4W:   return &s_hw_4W;
-//     case Meas_mA:   return &s_hw_mA[c->cal.current.current_range];
-//     case Meas_A:    return &s_hw_A[c->waveform];
-//     default:        return NULL;
-//     }
-// }
-
 static void ConfigureInputHardware(MeasurementConfig_t *c) {
     platform_disable_curr_source();
     platform_10x_gain(0);
 
     const hw_cfg_input_t *hw = NULL;
     const hw_cfg_curr_source *cs = NULL;
-
 
     switch (c->type) {
     case Meas_Voltage:
@@ -381,11 +375,12 @@ static void ConfigureInputHardware(MeasurementConfig_t *c) {
         hw = &(hw_cfg_input_t){ ADC_INPUT_4W };
         cs = &s_hw_curr_source_fixed;
         break;
-    case Meas_mA:
+    case Meas_Current:
+      if(c->cal.current.current_range == IRange_25A) hw = &s_hw_A[c->waveform];
+      else  {
         hw = &s_hw_mA[c->cal.current.current_range];
-        break;
-    case Meas_A:
-        hw = &s_hw_A[c->waveform];
+        platform_set_mA_shunt(hw->shunt);
+      }
         break;
     default:
         return;
@@ -397,11 +392,6 @@ static void ConfigureInputHardware(MeasurementConfig_t *c) {
 
     if (cs && cs->curr_source_en)
         platform_enable_curr_source(cs->curr_source_val);
-
-    if (c->type == Meas_mA){
-        hw = &s_hw_mA[c->cal.current.current_range];
-        platform_set_mA_shunt(hw->shunt);
-    }
 }
 
 // clang-format on
@@ -421,8 +411,8 @@ static void range_up(MeasurementConfig_t *c) {
       c->cal.resistance.resistance_range++;
     config_update_resistance(c);
     break;
-  case Meas_mA:
-    if (c->cal.current.current_range < IRange_100mA)
+  case Meas_Current:
+    if (c->cal.current.current_range < IRange_25A)
       c->cal.current.current_range++;
     break;
   default:
@@ -441,7 +431,7 @@ static void range_down(MeasurementConfig_t *c) {
       c->cal.resistance.resistance_range--;
     config_update_resistance(c);
     break;
-  case Meas_mA:
+  case Meas_Current:
     if (c->cal.current.current_range > IRange_250uA)
       c->cal.current.current_range--;
     break;
@@ -456,6 +446,7 @@ static void config_init_cal(MeasurementConfig_t *c) {
     break;
   case Meas_Cont:
     c->cal.voltage.voltage_range = CONT_VOLTAGE_RANGE;
+    c->cal.resistance.resistance_range = CONT_RES_RANGE;
     break;
   case Meas_Diode:
     c->cal.voltage.voltage_range = DIODE_VOLTAGE_RANGE;
@@ -464,10 +455,7 @@ static void config_init_cal(MeasurementConfig_t *c) {
     break;
   case Meas_4W:
     break;
-  case Meas_mA:
-    break;
-  case Meas_A:
-    c->cal.current.current_range = IRange_25A;
+  case Meas_Current:
     break;
   default:
     break;
@@ -482,13 +470,14 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
 
   switch (btn_ev->button) {
   case BTN_VOLTAGE:
+    cur.waveform = DC;
     cur.type = Meas_Voltage;
-    cur.waveform = DC; // Always start in DC
+    cur.cal.voltage.voltage_range = VRange_750V; // Start in highest range
     break;
   case BTN_OHMS:
-    cur.waveform = DC;
     cur.cal.resistance.voltage_range = VRange_2V5;
     cur.type = Meas_Ohms;
+    cur.cal.resistance.resistance_range = Res_2M_Range;
     break;
   case BTN_CONT_DIODE:
     cur.waveform = DC;
@@ -499,15 +488,12 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
     cur.type = Meas_4W;
     break;
   case BTN_mA_A:
+    cur.type = Meas_Current;
     cur.waveform = DC;
-    if (cur.type == Meas_A) {
-      cur.type = Meas_mA;
-      cur.cal.current.current_range = IRange_100mA;
-    } else
-      cur.type = Meas_A;
+    cur.cal.current.current_range = IRange_25A;
     break;
   case BTN_SEL:
-    if (cur.type == Meas_Voltage || cur.type == Meas_A) {
+    if (cur.type == Meas_Voltage || cur.type == Meas_Current) {
       if (cur.waveform == DC)
         cur.waveform = AC;
       else
@@ -537,13 +523,18 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
   }
   if (btn_ev->button != BTN_HOLD)
     cur.hold = false; // disable hold at function change
-  config_init_cal(&cur);
+
+  // Only 25A range has AC measurement
+  if (cur.type == Meas_Current && cur.cal.current.current_range != IRange_25A)
+    cur.waveform = DC;
+
   if (cur.type == Meas_Cont) {
     SetSamplingRate(SAMPLING_1000SPS);
   } else {
     SetSamplingRate(SAMPLING_16SPS);
   }
 
+  config_init_cal(&cur);
   r.meas_config = cur;
   dev_state_set(&r);
   update_btn_led(&cur);
@@ -564,7 +555,7 @@ void vTaskUpdateState(void *arg) {
 
   MeasurementConfig_t cur = {
       .type = Meas_Voltage,
-      .cal.voltage.voltage_range = VRange_10V,
+      .cal.voltage.voltage_range = VRange_750V,
       .waveform = DC,
       .hold = false,
   };
