@@ -2,6 +2,7 @@
 #include "menu.h"
 #include "FreeRTOS.h"
 #include "io.h"
+#include "storage.h"
 #include "multimeter_state.h"
 #include "storage.h"
 #include <stdbool.h>
@@ -43,7 +44,7 @@ static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static void ip_edit_enter(menu_ctx_t *ctx, char *dst_str,
                           menu_handler_fn handler);
-
+static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev);
 // ─── main menu
 
 typedef enum {
@@ -201,7 +202,7 @@ static bool ip_edit_handle(menu_ctx_t *ctx, btn_event_t *btn_ev) {
         return true;
     }
 
-char buf[14];
+char buf[32];
     snprintf(buf, sizeof(buf), "%d/4: %3u",
              s_ip_edit.cur_octet + 1,
              s_ip_edit.octets[s_ip_edit.cur_octet]);
@@ -224,11 +225,62 @@ static bool menu_subnet_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
 
 // CAL / brightness
 
+
+
 static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   (void)ctx;
-  (void)btn_ev;
-  show("CAL - TODO");
-  return true;
+ 
+  static int s_cal_menu = 0;
+
+  switch (btn_ev->button) {
+    case BTN_UP:    break;
+    case BTN_DOWN:  break;
+    case BTN_SEL:
+      menu_push(ctx, menu_mod_double);
+    break;
+    case BTN_HOLD:  return true;
+  }
+
+  char buf[32];  
+  snprintf(buf, sizeof(buf), "CAL-TEST");
+  show(buf);
+  return false;
+}
+
+static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev){
+  const double steps_arr[] = {
+    10.0, 1.0, 0.1, 0.001, 0.0001,
+    0.00001,
+    0.000001,
+    0.0000001,
+    0.00000001,
+  };
+  const size_t max_decimal = sizeof(steps_arr) / sizeof(double);
+
+  cal_table_t *table = storage_cal();
+  static double number= 0.0; // TODO: replace with storage number
+
+  // pos = 0 -> modify number by first step in array
+  static int double_pos = 0;  // up by 10.0
+  double step = 0.0;
+  step = steps_arr[double_pos];
+
+  switch (btn_ev->button){
+    case BTN_UP:    number += step;   break;
+    case BTN_DOWN:  number -= step;   break;
+    case BTN_SEL:   if(double_pos < max_decimal)  double_pos++; break;
+    case BTN_AUTO:  if(double_pos > 0)                double_pos--; break;
+    case BTN_HOLD:  double_pos = 0; return true;
+    default: break;
+  }  
+  if(double_pos == max_decimal) {
+    double_pos = 0;
+    return true;
+  }
+  char buf[32];  
+  snprintf(buf, sizeof(buf), "%.4f", number);
+  show(buf);
+  return false;
 }
 
 static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
@@ -236,8 +288,8 @@ static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   (void)btn_ev;
   uint8_t brightness = storage_brightness_get();
   switch (btn_ev->button) {
-    case BTN_UP:    brightness += 5 % 255;   break;
-    case BTN_DOWN:  brightness -= 5;   break;
+    case BTN_UP:    if(brightness < 50) brightness++;   break;
+    case BTN_DOWN:  if(brightness > 0)  brightness--;   break;
     case BTN_SEL:   return true;
     case BTN_HOLD:  return true;
     default: break;

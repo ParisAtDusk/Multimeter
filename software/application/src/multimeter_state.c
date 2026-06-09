@@ -603,9 +603,9 @@ void vTaskUpdateState(void *arg) {
               s_btn_shift = true;
             }
           } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true && btn_ev.button == BTN_SEL) { // Shift -> SEL = Go into menu
-              platform_disable_all_leds();
               runtime_state.state = STATE_MENU;
               dev_state_set(&runtime_state);
+              platform_disable_all_leds();
               s_btn_shift = false;
               menu_enter(&s_menu);
           } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true && btn_ev.button == BTN_HOLD) { // Shift -> HOLD = Unlock keyboard
