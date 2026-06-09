@@ -7,7 +7,8 @@
 #include <stdint.h>
 
 #define BTN_SCAN_INTERVAL_MS 50u
-#define DISPLAY_REFRESH_RATE_MS 200u
+#define DISPLAY_REFRESH_RATE_MS 100u
+#define DISPLAY_BLINK_INTERVAL_MS 500
 
 typedef enum {
   BTN_EVENT_PRESS,
@@ -18,6 +19,7 @@ typedef enum {
 typedef enum {
   SAMPLING_5SPS,
   SAMPLING_16SPS,
+  SAMPLING_200SPS,
   SAMPLING_1000SPS,
 } SamplingRate_t;
 
@@ -29,9 +31,15 @@ typedef struct {
 } btn_event_t;
 
 typedef enum {
+  DISP_BLINK_CHAR = -2, // placeholder
+  DISP_BLINK_ALL = -1,
+  DISP_BLINK_NONE = 0, // char_index >= 0 means a specific character
+} DisplayBlinkMode_t;
+
+typedef enum {
   DISP_FRAME_MEASUREMENT,
   DISP_FRAME_MESSAGE,
-  DISP_FRAME_MENU,
+  DISP_FRAME_BLINK,
 } DisplayFrameType_t;
 
 typedef enum {
@@ -63,6 +71,10 @@ typedef struct {
       char msg[20];
       uint32_t duration_ms; // 0 = keep up to next frame
     } message;
+    struct {
+      char msg[20];
+      int8_t char_index;
+    } blink;
   };
 } DisplayFrame_t;
 

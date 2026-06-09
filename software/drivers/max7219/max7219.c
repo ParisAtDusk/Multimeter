@@ -435,7 +435,7 @@ void max7219_write_string(max7219_t *ctx, const char *str,
 
 void max7219_printf(max7219_t *ctx, max7219_align_t align, const char *fmt,
                     ...) {
-  char buf[64]; // TODO: This shit can overflow
+  char buf[64];
   va_list args;
   va_start(args, fmt);
   vsnprintf(buf, sizeof(buf), fmt, args);

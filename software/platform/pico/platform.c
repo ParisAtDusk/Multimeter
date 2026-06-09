@@ -5,6 +5,7 @@
 #include <pico/stdio.h>
 #include <pico/time.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/types.h>
@@ -287,27 +288,27 @@ void adc_init(void) {
   if (err != AD7175_OK) {
     LOG("ADC CLK SOURCE ERR");
   }
+
   // err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC5_SINC1, true,
   // ODR_5);
   err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
                                      ENHFILT_16SPS_90DB);
-  // set input buffer gain 0 = x10
   ad7175_set_gpio_out(&adc, ADC_GPIO_10X_INPUT_GAIN, 1, 1);
   ad7175_set_gpio_out(&adc, ADC_GPIO_TRMS_SOURCE_SEL_PIN, 1, 0);
 }
 
-void platform_set_sampling_rate(bool rate) {
+void platform_set_sampling_rate(size_t rate) {
   ad7175_regs[REG_ADC_MODE].value &= ~ADCMODE_MODE(0x7u);
   ad7175_regs[REG_ADC_MODE].value |= ADCMODE_MODE(ADCMODE_STANDBY);
   ad7175_write_reg(&adc, REG_ADC_MODE);
   sleep_us(100);
   ad7175_err_t err;
-  if (!rate) {
-    err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
-                                       ENHFILT_16SPS_90DB);
-  } else {
+  if (rate == 200) {
     err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC5_SINC1, true,
                             ODR_200);
+  } else {
+    err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
+                                       ENHFILT_16SPS_90DB);
   }
   if (err != AD7175_OK)
     LOG("set_sampling_rate err: %d\n", err);
@@ -323,6 +324,8 @@ static volatile bool s_drdy_fired = false;
 static void drdy_isr(uint gpio, uint32_t events) {
   (void)gpio;
   (void)events;
+  if (gpio_get(gpio) != 0)
+    return;
   s_drdy_fired = true;
   io_adc_notify_ready();
 }
@@ -333,6 +336,8 @@ void platform_adc_start_listen(void) {
   gpio_set_function(EXT_PIN_MISO, GPIO_FUNC_SIO);
   gpio_set_dir(EXT_PIN_MISO, GPIO_IN);
   gpio_pull_up(EXT_PIN_MISO);
+  sleep_us(10);
+  gpio_acknowledge_irq(EXT_PIN_MISO, GPIO_IRQ_EDGE_FALL);
   gpio_set_irq_enabled_with_callback(EXT_PIN_MISO, GPIO_IRQ_EDGE_FALL, true,
                                      drdy_isr);
 }
@@ -345,14 +350,17 @@ void platform_adc_stop_listen(void) {
 
 bool platform_adc_drdy_fired(void) { return s_drdy_fired; }
 
-void platform_adc_drdy_clear(void) { s_drdy_fired = false; }
+void platform_adc_drdy_clear(void) {
+  gpio_acknowledge_irq(EXT_PIN_MISO, GPIO_IRQ_EDGE_FALL);
+  s_drdy_fired = false;
+}
 
 int32_t platform_adc_read_raw(void) {
   int32_t raw = 0;
   ad7175_err_t err = ad7175_read_data(&adc, &raw);
   if (err != AD7175_OK) {
     LOG("adc_read_data err: %d\n", err);
-    return INT32_MIN; // sentinel – caller może sprawdzić
+    return INT32_MIN;
   }
   return raw;
 }
@@ -501,7 +509,6 @@ void platform_sel_adc_input(AdcInput_t input){
     case ADC_INPUT_mA:        ad7175_set_channel_diff(&adc, REG_CH0, true, 0, AIN9, AIN8);  break;
     default: break;
   }
- // ad7175_set_channel_diff(&adc, REG_CH0, true, 0, AIN0, AIN1);
 }
 // clang-format on
 

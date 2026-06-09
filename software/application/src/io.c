@@ -128,10 +128,10 @@ void SetSamplingRate(SamplingRate_t s) {
 
   io_spi_acquire();
   platform_adc_stop_listen();
-  if (s == SAMPLING_1000SPS)
-    platform_set_sampling_rate(1);
+  if (s == SAMPLING_200SPS)
+    platform_set_sampling_rate(200);
   else
-    platform_set_sampling_rate(0);
+    platform_set_sampling_rate(16);
   platform_adc_start_listen();
   io_spi_release();
 }
@@ -186,6 +186,8 @@ static void display_draw_measurement(char *primary, char *unit) {
 
 static int s_scroll_offset = 0;
 static TickType_t s_last_scroll = 0;
+static TickType_t s_last_blink = 0;
+static bool s_blink_visible = true;
 #define DISPLAY_MAX_CHARS 13
 #define DISPLAY_SCROLL_GAP 3
 
@@ -207,6 +209,7 @@ void vTaskDisplay(void *arg) {
     if (xQueueReceive(s_display_queue, &frame, 0) == pdTRUE) {
       s_scroll_offset = 0;
       s_last_scroll = 0;
+      s_blink_visible = true;
       if (frame.type == DISP_FRAME_MESSAGE && frame.message.duration_ms > 0) {
         display_draw_message(frame.message.msg);
         io_spi_release();
@@ -242,6 +245,38 @@ void vTaskDisplay(void *arg) {
       }
       break;
     }
+    case DISP_FRAME_BLINK: {
+      TickType_t now = xTaskGetTickCount();
+      if (now - s_last_blink >= pdMS_TO_TICKS(DISPLAY_BLINK_INTERVAL_MS)) {
+        s_blink_visible = !s_blink_visible;
+        s_last_blink = now;
+      }
+
+      if (current.blink.char_index == DISP_BLINK_ALL) {
+        // Blink the entire message: show it or show blanks
+        if (s_blink_visible) {
+          display_draw_message(current.blink.msg);
+        } else {
+          char blank[sizeof(current.blink.msg)];
+          memset(blank, ' ', sizeof(blank));
+          blank[sizeof(blank) - 1] = '\0';
+          display_draw_message(blank);
+        }
+      } else {
+        // Blink a single character at char_index
+        char buf[sizeof(current.blink.msg)];
+        strncpy(buf, current.blink.msg, sizeof(buf));
+        buf[sizeof(buf) - 1] = '\0';
+
+        int idx = current.blink.char_index;
+        int len = strlen(buf);
+        if (idx >= 0 && idx < len) {
+          buf[idx] = s_blink_visible ? current.blink.msg[idx] : ' ';
+        }
+        display_draw_message(buf);
+      }
+      break;
+    }
     default:
       break;
     }
@@ -261,8 +296,12 @@ void vTaskADC(void *arg) {
   DEBUG("TASK_ADC START");
   s_adc_task_handle = xTaskGetCurrentTaskHandle();
   for (;;) {
-    // xSemaphoreTake(s_adc_ready_sem, portMAX_DELAY);
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+    // static TickType_t s_last = 0;
+    // TickType_t now = xTaskGetTickCount();
+    // LOG("ADC interval: %lu ms\n", pdTICKS_TO_MS(now - s_last));
+    // s_last = now;
     io_spi_acquire();
     platform_adc_stop_listen(); /* IRQ off, MISO->PI, CS=HIGH */
     int32_t raw = platform_adc_read_raw();

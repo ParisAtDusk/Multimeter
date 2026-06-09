@@ -1,8 +1,8 @@
 // menu.c
 #include "menu.h"
 #include "FreeRTOS.h"
+#include "hal.h"
 #include "io.h"
-#include "storage.h"
 #include "multimeter_state.h"
 #include "storage.h"
 #include <stdbool.h>
@@ -31,6 +31,29 @@ static void show(const char *msg) {
   DisplayFrameEnqueue(&f);
 }
 
+// Finds the dot position in the formatted string and adjusts blinking index
+static void show_blink_double(double number, int double_pos) {
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%.8f", number);
+
+  const char *dot = strchr(buf, '.');
+  int dot_idx = dot ? (int)(dot - buf) : (int)strlen(buf);
+
+  int blink_idx;
+  if (double_pos <= 1) {
+    blink_idx = dot_idx - 1 - (1 - double_pos);
+  } else {
+    blink_idx = dot_idx + (double_pos - 1);
+  }
+
+  DisplayFrame_t f = {
+      .type = DISP_FRAME_BLINK,
+      .blink.char_index = (int8_t)blink_idx,
+  };
+  strncpy(f.blink.msg, buf, sizeof(f.blink.msg) - 1);
+  DisplayFrameEnqueue(&f);
+}
+
 // ─── forward declarations
 // clang-format off
 
@@ -44,7 +67,10 @@ static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static bool menu_brightness_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static void ip_edit_enter(menu_ctx_t *ctx, char *dst_str,
                           menu_handler_fn handler);
+static bool menu_cal_range_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_cal_param_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+
 // ─── main menu
 
 typedef enum {
@@ -226,60 +252,186 @@ static bool menu_subnet_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
 // CAL / brightness
 
 
+enum cal_menu_func{
+  CAL_MENU_VOLTAGE = 0,
+  CAL_MENU_CURRENT,
+  CAL_MENU_CURRENT_SOURCE,
+  CAL_MENU_4W,
+  CAL_MENU_COUNT,
+};
+
+typedef enum {
+  CAL_TYPE_VOLTAGE,
+  CAL_TYPE_CURRENT,
+  CAL_TYPE_CURRENT_SRC,
+  CAL_TYPE_4W,
+} cal_type_t;
+
+typedef enum {
+  CAL_PARAM_GAIN,
+  CAL_PARAM_OFFSET,
+  CAL_PARAM_COUNT,
+} cal_param_t;
+
 
 static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   (void)ctx;
- 
-  static int s_cal_menu = 0;
+  static int s_cal_menu = CAL_MENU_VOLTAGE;
+
+  const char *cal_names[] = {
+    [CAL_MENU_VOLTAGE] = "Cal. Voltage",
+    [CAL_MENU_CURRENT] = "Cal. Current",
+    [CAL_MENU_CURRENT_SOURCE] = "Cal. Current Sources",
+    [CAL_MENU_4W]      = "Cal. 4W",
+  };
 
   switch (btn_ev->button) {
-    case BTN_UP:    break;
-    case BTN_DOWN:  break;
+    case BTN_UP:    s_cal_menu = (s_cal_menu + 1) % CAL_MENU_COUNT; break;
+    case BTN_DOWN:  s_cal_menu = (s_cal_menu - 1 + CAL_MENU_COUNT) % CAL_MENU_COUNT; break;
     case BTN_SEL:
-      menu_push(ctx, menu_mod_double);
+      ctx->sel.cal.type = s_cal_menu;
+      if(s_cal_menu == CAL_MENU_4W) {
+        ctx->sel.cal.range = 0;
+        menu_push(ctx, menu_cal_param_handler);
+        break;
+      }
+      menu_push(ctx, menu_cal_range_handler);
     break;
-    case BTN_HOLD:  return true;
+    case BTN_HOLD:  s_cal_menu = CAL_MENU_VOLTAGE; return true;
   }
 
-  char buf[32];  
-  snprintf(buf, sizeof(buf), "CAL-TEST");
-  show(buf);
+  show(cal_names[s_cal_menu]);
+  return false;
+}
+
+static bool menu_cal_range_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  static int s_sel = 0;
+
+  const char *volt_ranges[]   = { 
+  "250mV DC", "2.5V DC", "10V DC", "25V DC", "750V DC", 
+  "250mV AC", "2.5V AC", "10V AC", "25V AC", "750V AC", "4W vin"};
+  const char *cur_ranges[]    = { "250uA DC", "100mA DC", "25A DC", "25A AC" };
+  const char *cursrc_ranges[] = { "1uA", "10uA", "100uA", "1mA" }; 
+
+const char **ranges;
+int range_count;
+switch (ctx->sel.cal.type) {
+  case CAL_TYPE_VOLTAGE:
+    ranges = volt_ranges;   range_count = ARRAY_SIZE(volt_ranges);   break;
+  case CAL_TYPE_CURRENT:
+    ranges = cur_ranges;    range_count = ARRAY_SIZE(cur_ranges);     break;
+  case CAL_TYPE_CURRENT_SRC:
+    ranges = cursrc_ranges; range_count = ARRAY_SIZE(cursrc_ranges);  break;
+  default: return true;
+}
+
+  switch (btn_ev->button) {
+    case BTN_UP:   s_sel = (s_sel + 1) % range_count;              break;
+    case BTN_DOWN: s_sel = (s_sel - 1 + range_count) % range_count; break;
+    case BTN_SEL:
+      ctx->sel.cal.range = s_sel;
+      menu_push(ctx, menu_cal_param_handler);
+      break;
+    case BTN_HOLD: s_sel = 0; return true;
+    default: break;
+  }
+  show(ranges[s_sel]);
+  return false;
+}
+
+static bool menu_cal_param_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
+  static int s_sel = 0;
+
+  typedef enum {
+    CAL_PARAM_GAIN   = 0,
+    CAL_PARAM_OFFSET = 1,
+    CAL_PARAM_COUNT,
+  } cal_param_t;
+
+  const char *param_names[] = {
+    [CAL_PARAM_GAIN]   = "Gain",
+    [CAL_PARAM_OFFSET] = "Offset",
+  };
+
+  int type  = ctx->sel.cal.type;
+  int range = ctx->sel.cal.range;
+
+  cal_table_t *table = cal_get();
+
+  if (type == CAL_TYPE_CURRENT_SRC) return true; // separate editor needed
+
+  cal_point_t *entry = NULL;
+  switch (type) {
+    case CAL_TYPE_VOLTAGE:
+      entry = (range < VOLTAGE_RANGE_COUNT)
+        ? &table->voltage_dc[range]
+        : &table->voltage_ac[range - VOLTAGE_RANGE_COUNT];
+      break;
+    case CAL_TYPE_CURRENT:
+      entry = (range < CURR_RANGE_COUNT)
+        ? &table->current_dc[range]
+        : &table->current_ac[range - CURR_RANGE_COUNT];
+      break;
+    case CAL_TYPE_4W: entry = &table->res_4W_vin; break;
+    default: return true;
+  }
+
+  switch (btn_ev->button) {
+    case BTN_UP:   s_sel = (s_sel + 1) % CAL_PARAM_COUNT;                   break;
+    case BTN_DOWN: s_sel = (s_sel - 1 + CAL_PARAM_COUNT) % CAL_PARAM_COUNT; break;
+    case BTN_SEL:
+      ctx->edit_double = (s_sel == CAL_PARAM_GAIN)
+        ? &entry->gain
+        : &entry->offset;
+      menu_push(ctx, menu_mod_double);
+      break;
+    case BTN_HOLD: s_sel = 0; return true;
+    default: break;
+  }
+
+  show(param_names[s_sel]);
   return false;
 }
 
 static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev){
   const double steps_arr[] = {
-    10.0, 1.0, 0.1, 0.001, 0.0001,
+    10.0,
+    1.0,
+    0.1,
+    0.01,
+    0.001,
+    0.0001,
     0.00001,
     0.000001,
     0.0000001,
     0.00000001,
   };
   const size_t max_decimal = sizeof(steps_arr) / sizeof(double);
-
-  cal_table_t *table = storage_cal();
-  static double number= 0.0; // TODO: replace with storage number
+  const int start_pos = 1;
+  double *number = ctx->edit_double;
+  if (!number) return true; 
 
   // pos = 0 -> modify number by first step in array
-  static int double_pos = 0;  // up by 10.0
+  static int double_pos = start_pos;  // up by 0.1
   double step = 0.0;
   step = steps_arr[double_pos];
 
   switch (btn_ev->button){
-    case BTN_UP:    number += step;   break;
-    case BTN_DOWN:  number -= step;   break;
+    case BTN_UP:    *number += step;   break;
+    case BTN_DOWN:  *number -= step;   break;
     case BTN_SEL:   if(double_pos < max_decimal)  double_pos++; break;
     case BTN_AUTO:  if(double_pos > 0)                double_pos--; break;
-    case BTN_HOLD:  double_pos = 0; return true;
+    case BTN_HOLD:  double_pos = start_pos; return true;
     default: break;
   }  
   if(double_pos == max_decimal) {
-    double_pos = 0;
+    double_pos = start_pos;
     return true;
   }
-  char buf[32];  
-  snprintf(buf, sizeof(buf), "%.4f", number);
-  show(buf);
+  
+  if(*number < 10.0 && double_pos < 1) double_pos = 1; // Avoid +10 / -10, if less than 10.0 on display
+
+  show_blink_double(*number, double_pos);
   return false;
 }
 

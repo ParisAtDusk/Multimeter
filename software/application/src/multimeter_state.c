@@ -79,21 +79,11 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
 
   // int resol = 0;
 
-  // TODO: Fix this mess. Add resolution parameters, standardize calibration and
-  // things to use basic units (not uA and mA, just A. Display function should
-  // then translate it based on range). Get rid of separate Meas_mA and Meas_A
-  // and just make Meas_Current
+  // TODO: Fix 4W measurement
 
   // clang-format off
-  // static const size_t voltage_resol[] = {
-  //   [VRange_250m] = 3,
-  //   [VRange_2V5]  = 5,
-  //   [VRange_10V]  = 4,
-  //   [VRange_25V]  = 4,
-  //   [VRange_750V] = 3,
-  // };
   static const res_fmt_t s_vol_fmt[] = {
-    [VRange_250m] = {1e-3,  3,"mV"},
+    [VRange_250m] = {1e3,  3,"mV"},
     [VRange_2V5]  = {1.0, 5,"V"},
     [VRange_10V]  = {1.0,  4, "V"},
     [VRange_25V]  = {1.0,  4, "V"},
@@ -111,20 +101,6 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
     [Res_200k_Range]  = { 1e-3, 4, "kOhm" },
     [Res_2M_Range]    = { 1e-6, 6, "MOhm" },
   };
-
-  // resol = voltage_resol[c->cal.voltage.voltage_range];
-
-  // if (r->overload) {
-  //   snprintf(primary, 16, "OL");
-  //   return;
-  // } else if (c->type == Meas_Voltage) {
-  //   if (c->cal.voltage.voltage_range == VRange_250m)
-  //     snprintf(primary, 16, "%.*f", (int)resol, r->value * 1000.0);
-  //   else
-  //     snprintf(primary, 16, "%.*f", (int)resol, r->value);
-  // } else {
-  //   snprintf(primary, 16, "%.5f", r->value);
-  // }
 
   switch (c->type) {
   case Meas_Voltage:
@@ -216,8 +192,8 @@ void vTaskTakeMeasurement(void *arg) {
   int32_t raw_adc_input = 0;
   double v_cal = 0.0;
   double v_sum = 0.0;
-  int i = 0;
-  int x = 50;
+  // int i = 0;
+  // int x = 50;
 
   for (;;) {
     RuntimeState_t s;
@@ -232,29 +208,29 @@ void vTaskTakeMeasurement(void *arg) {
     if (!io_adc_get_sample(&raw_adc_input))
       continue;
 
-    if (config.type == Meas_Cont)
-      x = 10;
-    else
-      x = 50;
+    // if (config.type == Meas_Cont)
+    //   x = 10;
+    // else
+    //   x = 50;
 
     double raw_volts = AD7175_COUNTS_TO_VOLTS(raw_adc_input);
     v_cal = cal_apply(raw_volts, &config);
-    v_sum += v_cal;
-    i++;
-    if (i >= x) {
-      i = 0;
-      double v_avg = v_sum / x;
-      v_sum = 0.0;
-      ComputeResult(&config, &result, v_avg);
-      if (result.value <= 50 && config.type == Meas_Cont) {
-        platform_buzzer(true);
-      } else {
-        platform_buzzer(false);
-      }
+    // v_sum += v_cal;
+    // i++;
+    // if (i >= x) {
+    //   i = 0;
+    // double v_avg = v_cal;
+    // v_sum = 0.0;
+    ComputeResult(&config, &result, v_cal);
+    if (result.value <= 50 && config.type == Meas_Cont) {
+      platform_buzzer(true);
+    } else {
+      platform_buzzer(false);
     }
     result.overload = check_overload(&config, result.value);
     format_result(&config, &result, frame.meas.primary, frame.meas.unit);
     DisplayFrameEnqueue(&frame);
+    // }
     // vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
   }
 }
@@ -529,7 +505,7 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
     cur.waveform = DC;
 
   if (cur.type == Meas_Cont) {
-    SetSamplingRate(SAMPLING_1000SPS);
+    SetSamplingRate(SAMPLING_200SPS);
   } else {
     SetSamplingRate(SAMPLING_16SPS);
   }
@@ -631,8 +607,6 @@ void vTaskUpdateState(void *arg) {
       DisplayFrameEnqueue(&frame);
       prev_source = runtime_state.source;
     }
-
-    // vTaskDelay(pdMS_TO_TICKS(100));
   }
 }
 

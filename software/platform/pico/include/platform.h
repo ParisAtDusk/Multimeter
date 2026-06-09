@@ -96,4 +96,4 @@ void platform_disable_curr_source();
 int32_t platform_adc_read_raw(void);
 void platform_set_display_brightness(uint8_t brightness);
 void platform_buzzer(bool en);
-void platform_set_sampling_rate(bool rate);
+void platform_set_sampling_rate(size_t rate);
