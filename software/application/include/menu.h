@@ -19,6 +19,7 @@ typedef struct menu_ctx_s {
     } cal;
   } sel;
   double *edit_double;
+  uint32_t *edit_integer;
 } menu_ctx_t;
 
 void menu_enter(menu_ctx_t *ctx);

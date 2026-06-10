@@ -54,6 +54,15 @@ static void show_blink_double(double number, int double_pos) {
   DisplayFrameEnqueue(&f);
 }
 
+static void show_blink(const char *msg, size_t blink_pos) {
+
+  DisplayFrame_t f = {
+      .type = DISP_FRAME_BLINK,
+      .blink.char_index = (int8_t)blink_pos,
+  };
+  strncpy(f.blink.msg, msg, sizeof(f.blink.msg) - 1);
+  DisplayFrameEnqueue(&f);
+}
 // ─── forward declarations
 // clang-format off
 
@@ -70,6 +79,7 @@ static void ip_edit_enter(menu_ctx_t *ctx, char *dst_str,
 static bool menu_cal_range_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev);
 static bool menu_cal_param_handler(menu_ctx_t *ctx, btn_event_t *btn_ev);
+static bool menu_mod_integer(menu_ctx_t *ctx, btn_event_t *btn_ev);
 
 // ─── main menu
 
@@ -293,9 +303,9 @@ static bool menu_cal_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
       if(s_cal_menu == CAL_MENU_4W) {
         ctx->sel.cal.range = 0;
         menu_push(ctx, menu_cal_param_handler);
-        break;
+      } else {
+        menu_push(ctx, menu_cal_range_handler);
       }
-      menu_push(ctx, menu_cal_range_handler);
     break;
     case BTN_HOLD:  s_cal_menu = CAL_MENU_VOLTAGE; return true;
   }
@@ -313,24 +323,34 @@ static bool menu_cal_range_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   const char *cur_ranges[]    = { "250uA DC", "100mA DC", "25A DC", "25A AC" };
   const char *cursrc_ranges[] = { "1uA", "10uA", "100uA", "1mA" }; 
 
-const char **ranges;
-int range_count;
-switch (ctx->sel.cal.type) {
-  case CAL_TYPE_VOLTAGE:
-    ranges = volt_ranges;   range_count = ARRAY_SIZE(volt_ranges);   break;
-  case CAL_TYPE_CURRENT:
-    ranges = cur_ranges;    range_count = ARRAY_SIZE(cur_ranges);     break;
-  case CAL_TYPE_CURRENT_SRC:
-    ranges = cursrc_ranges; range_count = ARRAY_SIZE(cursrc_ranges);  break;
-  default: return true;
-}
+  const char **ranges;
+  int range_count;
+  switch (ctx->sel.cal.type) {
+    case CAL_TYPE_VOLTAGE:
+      ranges = volt_ranges;   range_count = ARRAY_SIZE(volt_ranges);   break;
+    case CAL_TYPE_CURRENT:
+      ranges = cur_ranges;    range_count = ARRAY_SIZE(cur_ranges);     break;
+    case CAL_TYPE_CURRENT_SRC:
+      ranges = cursrc_ranges; range_count = ARRAY_SIZE(cursrc_ranges);  break;
+    default: return true;
+  }
+
+  if(range_count <= 0) return true;
 
   switch (btn_ev->button) {
     case BTN_UP:   s_sel = (s_sel + 1) % range_count;              break;
     case BTN_DOWN: s_sel = (s_sel - 1 + range_count) % range_count; break;
     case BTN_SEL:
       ctx->sel.cal.range = s_sel;
-      menu_push(ctx, menu_cal_param_handler);
+      // current sources have no param other that value
+      if(ctx->sel.cal.type == CAL_TYPE_CURRENT_SRC){
+        cal_table_t *table = cal_get();
+        uint32_t *cur_src_nA = &table->current_source_nA[s_sel];
+        ctx->edit_integer = cur_src_nA;
+        menu_push(ctx,menu_mod_integer);
+      }else {
+        menu_push(ctx, menu_cal_param_handler);
+      }
       break;
     case BTN_HOLD: s_sel = 0; return true;
     default: break;
@@ -341,12 +361,6 @@ switch (ctx->sel.cal.type) {
 
 static bool menu_cal_param_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   static int s_sel = 0;
-
-  typedef enum {
-    CAL_PARAM_GAIN   = 0,
-    CAL_PARAM_OFFSET = 1,
-    CAL_PARAM_COUNT,
-  } cal_param_t;
 
   const char *param_names[] = {
     [CAL_PARAM_GAIN]   = "Gain",
@@ -393,6 +407,51 @@ static bool menu_cal_param_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
   return false;
 }
 
+static bool menu_mod_integer(menu_ctx_t *ctx, btn_event_t *btn_ev){
+const int steps_arr[] = {
+    1,
+    10,
+    100,
+    1000,
+    10000,
+};
+
+  const int max_decimal = ARRAY_SIZE(steps_arr);
+  const int start_pos = 0;
+  uint32_t *number = ctx->edit_integer;
+  if (!number) return true; 
+
+  static size_t cursor_pos = 0;
+  int step = steps_arr[cursor_pos];
+
+  switch (btn_ev->button){
+    case BTN_UP:    *number += step;   break;
+    case BTN_DOWN:  *number = (*number - step > 0) ? *number - step : 0;   break;
+    case BTN_AUTO:  if(cursor_pos < max_decimal)  cursor_pos++; break;
+    case BTN_SEL:   if(cursor_pos > 0)            cursor_pos--; break;
+    case BTN_HOLD:  cursor_pos = start_pos; return true;
+    default: break;
+  }  
+  if(cursor_pos == max_decimal) {
+    cursor_pos = start_pos;
+    return true;
+  }
+ 
+  size_t max_pos = 0;
+  for (size_t i = max_decimal - 1; i > 0; i--) {
+      if (*number >= steps_arr[i]) {
+          max_pos = i;
+          break;
+      }
+  }
+  if (cursor_pos > max_pos) cursor_pos = max_pos;
+
+  char buf[32];  
+  int num_digits = snprintf(buf, sizeof(buf), "%ld", *number);
+  show_blink(buf, num_digits - 1 - cursor_pos);
+  return false;
+}
+
 static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev){
   const double steps_arr[] = {
     10.0,
@@ -406,7 +465,7 @@ static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev){
     0.0000001,
     0.00000001,
   };
-  const size_t max_decimal = sizeof(steps_arr) / sizeof(double);
+  const size_t max_decimal = ARRAY_SIZE(steps_arr);
   const int start_pos = 1;
   double *number = ctx->edit_double;
   if (!number) return true; 
