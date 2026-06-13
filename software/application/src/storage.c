@@ -1,7 +1,6 @@
 // storage.c
 #include "storage.h"
 #include "flash.h"
-#include "hal.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -22,37 +21,37 @@ static const net_config_t s_net_default = {
 
 static const cal_table_t s_cal_default = {
   .voltage_dc = {
-    {.gain = 0.1,       .offset = -0.000305},     // 250mV
-    {.gain = 1.003406,  .offset = -0.00036}, // 2.5V
-    {.gain = 4.5427,    .offset = -0.00046},   // 10V
-    {.gain = 10.2208,   .offset = -0.0008},   // 25V
-    {.gain = 300.0,     .offset = -0.012},      // 750V
+    {.gain = 0.10013187,       .offset = 0.00030},     // 250mV
+    {.gain = 1.01050198,  .offset = -0.00042}, // 2.5V
+    {.gain = 4.58557861,    .offset = -0.0006},   // 10V
+    {.gain = 10.33897793,   .offset = -0.00095},   // 25V
+    {.gain = 303.63529722,     .offset = -0.017},      // 750V
   },
   .voltage_ac = {
-    {.gain = 0.1, .offset = 0.0057},
-    {.gain = 1.0, .offset = 0.0063},
-    {.gain = 4.0, .offset = 0.0045},
-    {.gain = 10.0, .offset = 0.0043},
-    {.gain = 300.0, .offset = 0.006},
+    {.gain = 0.1, .offset = 0.0057},            // 250mVAC
+    {.gain = 1.0, .offset = 0.0063},            // 2.5VAC
+    {.gain = 4.0, .offset = 0.0045},            // 10VAC
+    {.gain = 10.54931528, .offset = 0.0688},    // 25VAC
+    {.gain = 306.34640199, .offset = 0.033},    // 750VAC
   },
 /*
- * 1uA = 1.0uA
- * 10uA = 9.8 uA
- * 100uA = 99.7 uA
- * 1mA = 1002 uA
+ * 1uA = 1.21uA
+ * 10uA = 10.0 uA
+ * 100uA = 100.05 uA
+ * 1mA = 1003.6 uA
 */
 
   .current_source_nA = {
-    1000,
-    9800,
-    99700,
-    1002000,
+    1210,
+    10000,
+    100050,
+    1003600,
   },
   .res_4W_vin  = {.gain = 1000.0, .offset = 0.0},
   .current_dc = {
-    {.gain = 0.000100814015355, .offset = 0.0000000008},     // 250uA range
-    {.gain = 0.0421494467382, .offset = 0.0000004},     // 100mA range 
-    {.gain = 1.0, .offset = 0.0023},  // DC 25A range
+    {.gain = 0.00010119, .offset = 0.00000000013},     // 250uA range
+    {.gain = 0.04223148, .offset = 0.0000004},     // 100mA range 
+    {.gain = 0.99793429, .offset = 0.0016},  // DC 25A range
   },
   .current_ac = {
     {.gain = 1.0, .offset = 0.0}, // NOT USED

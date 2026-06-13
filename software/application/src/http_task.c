@@ -29,15 +29,13 @@
 #include "httpServer.h" /* WIZnet ioLibrary */
 #include "http_task.h"
 #include "meter_json.h"
+#include "scpi_core.h"
+#include "scpi_eth.h"
 #include "web_page.h" /* AUTO-GENERATED – WEB_PAGE_INDEX_HTML[] */
-
-/* ── socket / buffer config ─────────────────────────────────────────────── */
-#define HTTP_SOCKET_COUNT 4
-#define DATA_BUF_SIZE 2048
 
 static uint8_t http_tx_buf[DATA_BUF_SIZE * HTTP_SOCKET_COUNT];
 static uint8_t http_rx_buf[DATA_BUF_SIZE * HTTP_SOCKET_COUNT];
-static const uint8_t sockets[HTTP_SOCKET_COUNT] = {2, 3, 4, 5};
+static const uint8_t sockets[HTTP_SOCKET_COUNT] = {0, 1, 2, 3};
 
 static char s_meter_buf[256];
 
@@ -93,7 +91,7 @@ void vHttpTask(void *pvParameters) {
   DEBUG("TASK HTTP START");
   /* Prime the JSON buffer before the server starts */
   // build_data_json();
-
+  scpi_core_init();
   /* 1-second periodic timer for CPU load + JSON refresh */
 
   httpServer_init(http_tx_buf, http_rx_buf, HTTP_SOCKET_COUNT,
@@ -122,6 +120,7 @@ void vHttpTask(void *pvParameters) {
     for (uint8_t i = 0; i < HTTP_SOCKET_COUNT; i++) {
       httpServer_run(i);
     }
+    scpi_eth_loop();
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }

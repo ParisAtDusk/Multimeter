@@ -20,7 +20,7 @@ static RuntimeState_t g_device_state;
 static SemaphoreHandle_t xDevRuntimeStateMutex;
 static bool s_btn_shift = false;
 
-static void dev_state_set(const RuntimeState_t *d) {
+void dev_state_set(const RuntimeState_t *d) {
   xSemaphoreTake(xDevRuntimeStateMutex, portMAX_DELAY);
   g_device_state = *d;
   xSemaphoreGive(xDevRuntimeStateMutex);
@@ -62,9 +62,15 @@ static bool check_overload(const MeasurementConfig_t *c, double value) {
 
 // clang-format on
 
-static void dev_state_get(RuntimeState_t *d) {
+void dev_state_get(RuntimeState_t *d) {
   xSemaphoreTake(xDevRuntimeStateMutex, portMAX_DELAY);
   *d = g_device_state;
+  xSemaphoreGive(xDevRuntimeStateMutex);
+}
+
+void dev_state_set_meas(const MeasResult_t *c) {
+  xSemaphoreTake(xDevRuntimeStateMutex, portMAX_DELAY);
+  g_device_state.meas_result = *c;
   xSemaphoreGive(xDevRuntimeStateMutex);
 }
 
@@ -191,9 +197,6 @@ void vTaskTakeMeasurement(void *arg) {
 
   int32_t raw_adc_input = 0;
   double v_cal = 0.0;
-  double v_sum = 0.0;
-  // int i = 0;
-  // int x = 50;
 
   for (;;) {
     RuntimeState_t s;
@@ -208,19 +211,9 @@ void vTaskTakeMeasurement(void *arg) {
     if (!io_adc_get_sample(&raw_adc_input))
       continue;
 
-    // if (config.type == Meas_Cont)
-    //   x = 10;
-    // else
-    //   x = 50;
-
     double raw_volts = AD7175_COUNTS_TO_VOLTS(raw_adc_input);
     v_cal = cal_apply(raw_volts, &config);
-    // v_sum += v_cal;
-    // i++;
-    // if (i >= x) {
-    //   i = 0;
-    // double v_avg = v_cal;
-    // v_sum = 0.0;
+
     ComputeResult(&config, &result, v_cal);
     if (result.value <= 50 && config.type == Meas_Cont) {
       platform_buzzer(true);
@@ -230,6 +223,7 @@ void vTaskTakeMeasurement(void *arg) {
     result.overload = check_overload(&config, result.value);
     format_result(&config, &result, frame.meas.primary, frame.meas.unit);
     DisplayFrameEnqueue(&frame);
+    dev_state_set_meas(&result);
     // }
     // vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
   }
@@ -438,6 +432,27 @@ static void config_init_cal(MeasurementConfig_t *c) {
   }
 }
 
+static void UpdateDeviceState(RuntimeState_t *s) {
+
+  MeasurementConfig_t meas = s->meas_config;
+
+  // Only 25A range has AC measurement
+  if (meas.type == Meas_Current && meas.cal.current.current_range != IRange_25A)
+    meas.waveform = DC;
+
+  if (meas.type == Meas_Cont) {
+    SetSamplingRate(SAMPLING_200SPS);
+  } else {
+    SetSamplingRate(SAMPLING_16SPS);
+  }
+
+  config_init_cal(&meas);
+  ConfigureInputHardware(&meas);
+  update_btn_led(&meas);
+  s->meas_config = meas;
+  dev_state_set(s);
+}
+
 static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
   MeasurementConfig_t cur;
   RuntimeState_t r;
@@ -497,24 +512,13 @@ static void HandleShortBtnPressNormalMeasMode(btn_event_t *btn_ev) {
     break;
     // clang-format on
   }
-  if (btn_ev->button != BTN_HOLD)
+
+  if (btn_ev->button != BTN_HOLD) {
     cur.hold = false; // disable hold at function change
-
-  // Only 25A range has AC measurement
-  if (cur.type == Meas_Current && cur.cal.current.current_range != IRange_25A)
-    cur.waveform = DC;
-
-  if (cur.type == Meas_Cont) {
-    SetSamplingRate(SAMPLING_200SPS);
-  } else {
-    SetSamplingRate(SAMPLING_16SPS);
   }
 
-  config_init_cal(&cur);
   r.meas_config = cur;
-  dev_state_set(&r);
-  update_btn_led(&cur);
-  ConfigureInputHardware(&cur);
+  UpdateDeviceState(&r);
 }
 
 void initTaskMutexes() {
@@ -522,11 +526,58 @@ void initTaskMutexes() {
   configASSERT(xDevRuntimeStateMutex);
 }
 
+void dev_state_set_remote(const RuntimeState_t *new_state) {
+  RuntimeState_t last_state;
+  dev_state_get(&last_state);
+
+  RuntimeState_t cur;
+  cur = *new_state;
+
+  // set defaults at meas config change
+  if (last_state.meas_config.type != new_state->meas_config.type)
+    switch (new_state->meas_config.type) {
+    case Meas_Voltage:
+      cur.meas_config.cal.voltage.voltage_range = VRange_750V;
+      break;
+    case Meas_Cont:
+    case Meas_Ohms:
+      cur.meas_config.cal.resistance.resistance_range = Res_2M_Range;
+      cur.meas_config.cal.resistance.voltage_range = VRange_2V5;
+      break;
+    case Meas_Diode:
+      break;
+    case Meas_Current:
+      cur.meas_config.cal.current.current_range = IRange_25A;
+      break;
+    case Meas_4W:
+      break;
+    }
+
+  bool source_changed = (last_state.source != new_state->source);
+
+  dev_state_set(&cur);
+  UpdateDeviceState(&cur);
+
+  if (source_changed) {
+    DisplayFrame_t frame = {0};
+    frame.type = DISP_FRAME_MESSAGE;
+    if (new_state->source == Remote) {
+      frame.message.duration_ms = 2000;
+      strncpy(frame.message.msg, "REMOTE", sizeof(frame.message.msg));
+      DEBUG("SOURCE: REMOTE");
+    } else {
+      frame.message.duration_ms = 1000;
+      strncpy(frame.message.msg, "LOCAL", sizeof(frame.message.msg));
+      DEBUG("SOURCE: LOCAL");
+    }
+    DisplayFrameEnqueue(&frame);
+  }
+}
+
 void vTaskUpdateState(void *arg) {
   (void)arg;
   LOG("UPDATE_STATE stack watermark: %u words free\n",
       uxTaskGetStackHighWaterMark(NULL));
-  DisplayFrame_t frame = {0};
   btn_event_t btn_ev;
 
   MeasurementConfig_t cur = {
@@ -547,7 +598,6 @@ void vTaskUpdateState(void *arg) {
 
   dev_state_set(&runtime_state);
   static menu_ctx_t s_menu = {.top = -1};
-  DeviceCommandSource_t prev_source = runtime_state.source;
   DEBUG("TASK_UPDATE_STATE START");
   update_btn_led(&cur);
 
@@ -555,57 +605,59 @@ void vTaskUpdateState(void *arg) {
   config_init_cal(&cur);
   ConfigureInputHardware(&cur);
 
-  // clang-format off
   // Yes, I am aware that this nesting is awfull
   for (;;) {
-    dev_state_get(&runtime_state);
-    if (io_buttons_get_event(&btn_ev, pdMS_TO_TICKS(100))) { // ANY btn pressed
-      // state_get(&dev_state);
-      if (runtime_state.source != Remote) {      // Not remote
-        if (runtime_state.state == STATE_MENU) { // Do menu things
-          if (!menu_dispatch(&s_menu, &btn_ev)) {  // false -> exit the menu
-            runtime_state.state = STATE_MEASURE;
-            update_btn_led(&cur);
-            dev_state_set(&runtime_state);
+    if (io_buttons_get_event(&btn_ev, pdMS_TO_TICKS(100))) {
+      RuntimeState_t s;
+      dev_state_get(&s);
+
+      if (s.source == Remote) {
+        // Locked out — only Shift+HOLD unlocks
+        if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true &&
+            btn_ev.button == BTN_HOLD) {
+          s.source = Local;
+          s_btn_shift = false;
+          dev_state_set_remote(&s);
+        } else if (btn_ev.type == BTN_EVENT_COMBO && btn_ev.button == BTN_SEL &&
+                   btn_ev.button2 == BTN_HOLD) {
+          s_btn_shift = true;
+          platform_disable_all_leds();
+          SetLed(led_hold, led_on);
+          SetLed(led_sel, led_on);
+        }
+        continue; // ignore everything else while remote
+      }
+
+      // --- Local source  ---
+      if (s.state == STATE_MENU) {
+        if (!menu_dispatch(&s_menu, &btn_ev)) {
+          s.state = STATE_MEASURE;
+          update_btn_led(&cur);
+          dev_state_set(&s);
+        }
+      } else {
+        if (btn_ev.type == BTN_EVENT_COMBO && btn_ev.button == BTN_SEL &&
+            btn_ev.button2 == BTN_HOLD) {
+          s_btn_shift = true;
+          platform_disable_all_leds();
+          SetLed(led_hold, led_on);
+          SetLed(led_sel, led_on);
+
+        } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift) {
+          if (btn_ev.button == BTN_SEL) { // Shift+SEL -> menu
+            s.state = STATE_MENU;
+            dev_state_set(&s);
+            platform_disable_all_leds();
+            s_btn_shift = false;
+            menu_enter(&s_menu);
+          } else if (btn_ev.button == BTN_HOLD) { // Shift+HOLD -> (already
+                                                  // local, no-op)
+            s_btn_shift = false;
           }
-        } else {
-          if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == false) { // No shift and in normal operation
-            HandleShortBtnPressNormalMeasMode(&btn_ev); // Normal multimeter things
-          } else if (btn_ev.type == BTN_EVENT_COMBO) { // 2 buttons pressed at once
-            if (btn_ev.button == BTN_SEL && btn_ev.button2 == BTN_HOLD) { // Shift button
-              platform_disable_all_leds();
-              SetLed(led_hold, led_on);
-              SetLed(led_sel, led_on);
-              s_btn_shift = true;
-            }
-          } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true && btn_ev.button == BTN_SEL) { // Shift -> SEL = Go into menu
-              runtime_state.state = STATE_MENU;
-              dev_state_set(&runtime_state);
-              platform_disable_all_leds();
-              s_btn_shift = false;
-              menu_enter(&s_menu);
-          } else if (btn_ev.type == BTN_EVENT_PRESS && s_btn_shift == true && btn_ev.button == BTN_HOLD) { // Shift -> HOLD = Unlock keyboard
-            runtime_state.source = Local; // (override remote lock)
-            dev_state_set(&runtime_state);
-          }
+        } else if (btn_ev.type == BTN_EVENT_PRESS && !s_btn_shift) {
+          HandleShortBtnPressNormalMeasMode(&btn_ev);
         }
       }
-    }
-    // clang-format on
-
-    if (runtime_state.source != prev_source) {
-      if (runtime_state.source == Remote) {
-        frame.message.duration_ms = 2000;
-        strncpy(frame.message.msg, "REMOTE", sizeof(frame.message.msg));
-        DEBUG("SOURCE: REMOTE");
-      } else {
-        frame.message.duration_ms = 1000;
-        strncpy(frame.message.msg, "LOCAL", sizeof(frame.message.msg));
-        DEBUG("SOURCE: LOCAL");
-      }
-      frame.type = DISP_FRAME_MESSAGE;
-      DisplayFrameEnqueue(&frame);
-      prev_source = runtime_state.source;
     }
   }
 }

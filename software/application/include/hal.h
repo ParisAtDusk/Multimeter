@@ -17,8 +17,6 @@ void platform_debug(const char *fmt, ...);
 void platform_display_printf(const char *fmt, ...);
 void platform_led_set(size_t led_idx, bool on);
 
-bool platform_scpi_receive(char *buf, size_t len, uint32_t timeout_ms);
-
 #ifdef NDEBUG
 #define DEBUG(...) ((void)0)
 #else

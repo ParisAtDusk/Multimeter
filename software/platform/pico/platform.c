@@ -249,13 +249,6 @@ static ad7175_err_t platform_spi_transfer(const uint8_t *tx_buf,
   int n = spi_write_read_blocking(spi1, tx_buf, rx_buf, len);
   _adc_cs_deselect();
 
-  // if (len == 5) {
-  //   uint8_t buf[4] = {tx_buf[0], rx_buf[1], rx_buf[2], rx_buf[3]};
-  //   uint8_t crc = ad7175_compute_crc(buf, 4);
-  //   LOG("calc: %02X expected: %02X match: %d\n", crc, rx_buf[4],
-  //       crc == rx_buf[4]);
-  // }
-
   return (n == (int)len) ? AD7175_OK : AD7175_ERR_SPI;
 }
 
@@ -289,8 +282,6 @@ void adc_init(void) {
     LOG("ADC CLK SOURCE ERR");
   }
 
-  // err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC5_SINC1, true,
-  // ODR_5);
   err = ad7175_set_50_60hz_rejection(&adc, REG_FILTCON0, true,
                                      ENHFILT_16SPS_90DB);
   ad7175_set_gpio_out(&adc, ADC_GPIO_10X_INPUT_GAIN, 1, 1);
@@ -303,7 +294,9 @@ void platform_set_sampling_rate(size_t rate) {
   ad7175_write_reg(&adc, REG_ADC_MODE);
   sleep_us(100);
   ad7175_err_t err;
-  if (rate == 200) {
+  if (rate == 1000) {
+    err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC3, true, ODR_1000);
+  } else if (rate == 200) {
     err = ad7175_set_filter(&adc, REG_FILTCON0, FILTER_SINC5_SINC1, true,
                             ODR_200);
   } else {
@@ -535,11 +528,3 @@ void platform_enable_curr_source(MeasCurrentSet_t curr) {
 }
 
 void platform_disable_curr_source() { gpio_put(EN_CURR_SOURCE_PIN, 0); }
-
-#warning "platform_scpi_receive() not implemented"
-bool platform_scpi_receive(char *buf, size_t len, uint32_t timeout_ms) {
-  (void)buf;
-  (void)len;
-  (void)timeout_ms;
-  return false;
-}

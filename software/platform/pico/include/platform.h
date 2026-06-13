@@ -77,8 +77,6 @@ void platform_display_printf(const char *fmt, ...);
 void platform_log(const char *fmt, ...);
 void platform_debug(const char *fmt, ...);
 
-bool platform_scpi_receive(char *buf, size_t len, uint32_t timeout_ms);
-
 void platform_adc_start_listen(void);
 void platform_adc_stop_listen(void);
 bool platform_adc_drdy_fired(void);

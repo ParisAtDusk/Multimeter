@@ -20,6 +20,10 @@ extern "C" {
 /* Task priority – adjust to fit your priority scheme */
 #define HTTP_TASK_PRIORITY (tskIDLE_PRIORITY + 1U)
 
+/* ── socket / buffer config ─────────────────────────────────────────────── */
+#define HTTP_SOCKET_COUNT 4
+#define DATA_BUF_SIZE 2048
+
 /**
  * @brief  Create and start the HTTP server task.
  *

@@ -132,17 +132,21 @@ pico_generate_pio_header(wiznet_port
     add_subdirectory(drivers/ad7175)
 
     add_executable(${PROJECT_NAME}
-        application/src/main.c 
+        application/src/main.c
         application/src/http_task.c
         application/src/meter_json.c
         application/src/meter_http_cmd.c
-        platform/pico/platform.c 
-        application/src/multimeter_state.c 
-        application/src/io.c 
-        application/src/flash.c 
-        application/src/cal.c 
-        application/src/storage.c 
+        platform/pico/platform.c
+        application/src/multimeter_state.c
+        application/src/io.c
+        application/src/flash.c
+        application/src/cal.c
+        application/src/storage.c
         application/src/menu.c
+        application/src/scpi_commands.c
+        application/src/scpi_core.c
+        application/src/scpi_eth.c
+        application/src/scpi_usb.c
     )
 
     add_dependencies(${PROJECT_NAME} generate_web_page)

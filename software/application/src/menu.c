@@ -34,7 +34,7 @@ static void show(const char *msg) {
 // Finds the dot position in the formatted string and adjusts blinking index
 static void show_blink_double(double number, int double_pos) {
   char buf[32];
-  snprintf(buf, sizeof(buf), "%.8f", number);
+  snprintf(buf, sizeof(buf), "%.9f", number);
 
   const char *dot = strchr(buf, '.');
   int dot_idx = dot ? (int)(dot - buf) : (int)strlen(buf);
@@ -464,6 +464,7 @@ static bool menu_mod_double(menu_ctx_t *ctx, btn_event_t *btn_ev){
     0.000001,
     0.0000001,
     0.00000001,
+    0.000000001,
   };
   const size_t max_decimal = ARRAY_SIZE(steps_arr);
   const int start_pos = 1;

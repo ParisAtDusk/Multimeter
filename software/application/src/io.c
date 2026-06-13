@@ -295,6 +295,10 @@ void vTaskADC(void *arg) {
       uxTaskGetStackHighWaterMark(NULL));
   DEBUG("TASK_ADC START");
   s_adc_task_handle = xTaskGetCurrentTaskHandle();
+
+  int64_t iir_state = 0;
+  bool iir_init = false;
+
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
@@ -308,11 +312,20 @@ void vTaskADC(void *arg) {
     platform_adc_start_listen(); /* CS=LOW, MISO->GPIO, IRQ on */
     io_spi_release();
 
+    if (!iir_init) {
+      iir_state = (int64_t)raw << 8;
+      iir_init = true;
+    }
+
+    iir_state = 10 * (int64_t)raw + 246 * (iir_state >> 8);
+
+    int32_t filtered = (int32_t)(iir_state >> 8);
+
     if (uxQueueSpacesAvailable(s_adc_queue) == 0) {
       int32_t discard;
       xQueueReceive(s_adc_queue, &discard, 0);
     }
-    xQueueSend(s_adc_queue, &raw, 0);
+    xQueueSend(s_adc_queue, &filtered, 0);
   }
 }
 

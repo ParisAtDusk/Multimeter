@@ -127,3 +127,6 @@ enum Buttons{
 void vTaskUpdateState(void *arg);
 void initTaskMutexes();
 void vTaskTakeMeasurement(void *arg);
+void dev_state_set(const RuntimeState_t *d);
+void dev_state_get(RuntimeState_t *d);
+void dev_state_set_remote(const RuntimeState_t *new_state);
