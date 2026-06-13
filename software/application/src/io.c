@@ -12,12 +12,12 @@
 
 /* ── Shared state ────────────────────────────────────────────────────────── */
 
-static QueueHandle_t s_display_queue;
+static QueueHandle_t s_display_msg_queue;
+static QueueHandle_t s_display_state_queue;
 static QueueHandle_t s_btn_queue;
 static QueueHandle_t s_adc_queue;
 static SemaphoreHandle_t s_i2c_mutex;
 static SemaphoreHandle_t s_spi_mutex;
-// static SemaphoreHandle_t s_adc_ready_sem;
 
 btn_state_t s_btn_prev[BTN_COUNT];
 static size_t s_combo_btns[2] = {0, 0};
@@ -40,24 +40,6 @@ void io_spi_release(void) { xSemaphoreGive(s_spi_mutex); }
 
 void io_i2c_acquire(void) { xSemaphoreTake(s_i2c_mutex, portMAX_DELAY); }
 void io_i2c_release(void) { xSemaphoreGive(s_i2c_mutex); }
-
-// static int locked_i2c_write(uint8_t addr, const uint8_t *buf, uint16_t len,
-//                             void *ctx) {
-//   (void)ctx;
-//   xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
-//   int rc = platform_i2c_write_raw(addr, buf, len, NULL);
-//   xSemaphoreGive(s_i2c_mutex);
-//   return rc;
-// }
-//
-// static int locked_i2c_read(uint8_t addr, uint8_t *buf, uint16_t len,
-//                            void *ctx) {
-//   (void)ctx;
-//   xSemaphoreTake(s_i2c_mutex, portMAX_DELAY);
-//   int rc = platform_i2c_read_raw(addr, buf, len, NULL);
-//   xSemaphoreGive(s_i2c_mutex);
-//   return rc;
-// }
 
 /* ── ADC queue API ───────────────────────────────────────────────────────── */
 
@@ -197,7 +179,6 @@ void vTaskDisplay(void *arg) {
       uxTaskGetStackHighWaterMark(NULL));
   DEBUG("TASK_DISPLAY START");
   DisplayFrame_t frame, current = {0};
-
   io_spi_acquire();
   platform_adc_stop_listen();
   set_display_brightness(storage_brightness_get());
@@ -206,17 +187,23 @@ void vTaskDisplay(void *arg) {
   for (;;) {
     io_spi_acquire();
     platform_adc_stop_listen();
-    if (xQueueReceive(s_display_queue, &frame, 0) == pdTRUE) {
+
+    // Priority: temporary messages (SAVED, REMOTE, etc.) - FIFO, blocking
+    if (xQueueReceive(s_display_msg_queue, &frame, 0) == pdTRUE) {
       s_scroll_offset = 0;
       s_last_scroll = 0;
       s_blink_visible = true;
-      if (frame.type == DISP_FRAME_MESSAGE && frame.message.duration_ms > 0) {
-        display_draw_message(frame.message.msg);
-        io_spi_release();
-        vTaskDelay(pdMS_TO_TICKS(frame.message.duration_ms));
-        xQueueReset(s_display_queue);
-        continue;
-      }
+      display_draw_message(frame.message.msg);
+      io_spi_release();
+      vTaskDelay(pdMS_TO_TICKS(frame.message.duration_ms));
+      io_spi_acquire();
+      platform_adc_stop_listen();
+    }
+
+    if (xQueueReceive(s_display_state_queue, &frame, 0) == pdTRUE) {
+      s_scroll_offset = 0;
+      s_last_scroll = 0;
+      s_blink_visible = true;
       current = frame;
     }
 
@@ -233,7 +220,7 @@ void vTaskDisplay(void *arg) {
           s_last_scroll = now;
         }
         char buf[DISPLAY_MAX_CHARS + 1];
-        for (int i = 0; i < 13; i++) {
+        for (int i = 0; i < DISPLAY_MAX_CHARS; i++) {
           int pos = (s_scroll_offset + i) % (len + 4);
           buf[i] = (pos < len) ? current.message.msg[pos] : ' ';
         }
@@ -251,9 +238,7 @@ void vTaskDisplay(void *arg) {
         s_blink_visible = !s_blink_visible;
         s_last_blink = now;
       }
-
       if (current.blink.char_index == DISP_BLINK_ALL) {
-        // Blink the entire message: show it or show blanks
         if (s_blink_visible) {
           display_draw_message(current.blink.msg);
         } else {
@@ -263,11 +248,9 @@ void vTaskDisplay(void *arg) {
           display_draw_message(blank);
         }
       } else {
-        // Blink a single character at char_index
         char buf[sizeof(current.blink.msg)];
         strncpy(buf, current.blink.msg, sizeof(buf));
         buf[sizeof(buf) - 1] = '\0';
-
         int idx = current.blink.char_index;
         int len = strlen(buf);
         if (idx >= 0 && idx < len) {
@@ -280,7 +263,6 @@ void vTaskDisplay(void *arg) {
     default:
       break;
     }
-
     platform_adc_start_listen();
     io_spi_release();
     vTaskDelay(pdMS_TO_TICKS(DISPLAY_REFRESH_RATE_MS));
@@ -299,13 +281,11 @@ void vTaskADC(void *arg) {
   int64_t iir_state = 0;
   bool iir_init = false;
 
+  CalibrateADCOffset();
+
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-    // static TickType_t s_last = 0;
-    // TickType_t now = xTaskGetTickCount();
-    // LOG("ADC interval: %lu ms\n", pdTICKS_TO_MS(now - s_last));
-    // s_last = now;
     io_spi_acquire();
     platform_adc_stop_listen(); /* IRQ off, MISO->PI, CS=HIGH */
     int32_t raw = platform_adc_read_raw();
@@ -331,8 +311,29 @@ void vTaskADC(void *arg) {
 
 void set_display_brightness(uint8_t b) { platform_set_display_brightness(b); }
 
+int32_t ReadADCTemperature() {
+  io_spi_acquire();
+  platform_adc_stop_listen();
+  int32_t temp = platform_read_adc_temp();
+  platform_adc_start_listen();
+  io_spi_release();
+  return temp;
+}
+
+void CalibrateADCOffset() {
+  io_spi_acquire();
+  platform_adc_stop_listen();
+  platform_adc_cal_offset();
+  platform_adc_start_listen();
+  io_spi_release();
+}
+
 void DisplayFrameEnqueue(DisplayFrame_t *frame) {
-  xQueueOverwrite(s_display_queue, frame);
+  if (frame->type == DISP_FRAME_MESSAGE && frame->message.duration_ms > 0) {
+    xQueueSend(s_display_msg_queue, frame, 0);
+  } else {
+    xQueueOverwrite(s_display_state_queue, frame);
+  }
 }
 
 void io_adc_notify_ready(void) {
@@ -349,7 +350,8 @@ void ioInit(void) {
   s_i2c_mutex = xSemaphoreCreateMutex();
   s_spi_mutex = xSemaphoreCreateMutex();
   s_btn_queue = xQueueCreate(BTN_QUEUE_LEN, sizeof(btn_event_t));
-  s_display_queue = xQueueCreate(1, sizeof(DisplayFrame_t));
+  s_display_msg_queue = xQueueCreate(4, sizeof(DisplayFrame_t));
+  s_display_state_queue = xQueueCreate(1, sizeof(DisplayFrame_t));
   s_adc_queue = xQueueCreate(4, sizeof(int32_t));
   s_led_queue = xQueueCreate(16, sizeof(led_request_t));
 
@@ -357,7 +359,8 @@ void ioInit(void) {
   configASSERT(s_i2c_mutex);
   configASSERT(s_spi_mutex);
   configASSERT(s_btn_queue);
-  configASSERT(s_display_queue);
+  configASSERT(s_display_msg_queue);
+  configASSERT(s_display_state_queue);
   configASSERT(s_adc_queue);
 
   for (size_t i = 0; i < BTN_COUNT; i++)

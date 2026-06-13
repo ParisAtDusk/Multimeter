@@ -7,12 +7,14 @@
 #include "projdefs.h"
 #include "semphr.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <hal.h>
 #include <string.h>
 #include "io.h"
 #include "cal.h"
 #include "menu.h"
+#include "storage.h"
 // #include "storage.h"
 // clang-format on
 
@@ -203,7 +205,7 @@ void vTaskTakeMeasurement(void *arg) {
     dev_state_get(&s);
     config = s.meas_config;
 
-    if (s.state != STATE_MEASURE || config.hold) {
+    if (config.hold) {
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
@@ -222,7 +224,15 @@ void vTaskTakeMeasurement(void *arg) {
     }
     result.overload = check_overload(&config, result.value);
     format_result(&config, &result, frame.meas.primary, frame.meas.unit);
-    DisplayFrameEnqueue(&frame);
+    dev_state_get(&s);
+
+    RuntimeState_t s2; // TODO: This is just a quick fix and is a mess. It still
+                       // has a chance to display measurement when entering
+                       // menu. FIX: Add priority queue for menu msg in io.c
+    dev_state_get(&s2);
+    if (s2.state == STATE_MEASURE) // do not show when in menu. SCPI can still
+                                   // process measurements
+      DisplayFrameEnqueue(&frame);
     dev_state_set_meas(&result);
     // }
     // vTaskDelay(pdMS_TO_TICKS(MEAS_TICK_MS));
@@ -574,6 +584,18 @@ void dev_state_set_remote(const RuntimeState_t *new_state) {
   }
 }
 
+void periodic_tasks() {
+  int32_t temp = 0;
+  static int32_t last_temp = 0;
+  temp = ReadADCTemperature();
+  LOG("ADC Temp: %d.%d C", temp / 1000, temp % 1000);
+  if (last_temp >= temp + 500 || last_temp <= temp - 500) {
+    LOG("CALIBRATION");
+    CalibrateADCOffset();
+    last_temp = temp;
+  }
+}
+
 void vTaskUpdateState(void *arg) {
   (void)arg;
   LOG("UPDATE_STATE stack watermark: %u words free\n",
@@ -596,8 +618,11 @@ void vTaskUpdateState(void *arg) {
       .netConnected = false,
   };
 
+  net_config_t local_net = *storage_net();
+
   dev_state_set(&runtime_state);
-  static menu_ctx_t s_menu = {.top = -1};
+  menu_ctx_t s_menu = {.top = -1, .local_net_cfg = &local_net};
+
   DEBUG("TASK_UPDATE_STATE START");
   update_btn_led(&cur);
 
@@ -605,9 +630,15 @@ void vTaskUpdateState(void *arg) {
   config_init_cal(&cur);
   ConfigureInputHardware(&cur);
 
+  const size_t main_loop_delay_ms = 100;
+  const size_t slow_timer =
+      60000 / main_loop_delay_ms; // ~60s timer / main_loop_delay_ms. Not time
+                                  // critical tasks
+  size_t periodic_counter = 0;
+
   // Yes, I am aware that this nesting is awfull
   for (;;) {
-    if (io_buttons_get_event(&btn_ev, pdMS_TO_TICKS(100))) {
+    if (io_buttons_get_event(&btn_ev, pdMS_TO_TICKS(main_loop_delay_ms))) {
       RuntimeState_t s;
       dev_state_get(&s);
 
@@ -624,6 +655,15 @@ void vTaskUpdateState(void *arg) {
           platform_disable_all_leds();
           SetLed(led_hold, led_on);
           SetLed(led_sel, led_on);
+        } else {
+          DisplayFrame_t frame = {
+              .type = DISP_FRAME_MESSAGE,
+              .message = {.duration_ms = 2000},
+          };
+          strncpy(frame.message.msg, "REM-SHFT+HLD",
+                  sizeof(frame.message.msg) - 1);
+          frame.message.msg[sizeof(frame.message.msg) - 1] = '\0';
+          DisplayFrameEnqueue(&frame);
         }
         continue; // ignore everything else while remote
       }
@@ -633,9 +673,11 @@ void vTaskUpdateState(void *arg) {
         if (!menu_dispatch(&s_menu, &btn_ev)) {
           s.state = STATE_MEASURE;
           update_btn_led(&cur);
+          platform_net_set_config(&local_net);
           dev_state_set(&s);
         }
       } else {
+        platform_net_get_current_config(&local_net);
         if (btn_ev.type == BTN_EVENT_COMBO && btn_ev.button == BTN_SEL &&
             btn_ev.button2 == BTN_HOLD) {
           s_btn_shift = true;
@@ -659,7 +701,12 @@ void vTaskUpdateState(void *arg) {
         }
       }
     }
+    platform_net_dhcp_poll();
+    periodic_counter++;
+    if (periodic_counter >= slow_timer) {
+      periodic_counter = 0;
+      periodic_tasks();
+    }
   }
 }
-
 // EOF

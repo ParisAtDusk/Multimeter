@@ -1,8 +1,12 @@
-add_library(platform_pico platform.c)
+add_library(platform_pico 
+  platform.c
+  ${IOLIBRARY_DIR}/Internet/DHCP/dhcp.c
+)
 
 target_include_directories(platform_pico PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/include
     ${CMAKE_SOURCE_DIR}/application/include
+    ${IOLIBRARY_DIR}/Internet/DHCP
 )
 
 target_link_libraries(platform_pico PUBLIC

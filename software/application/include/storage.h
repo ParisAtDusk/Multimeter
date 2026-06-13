@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 typedef struct {
+  uint8_t mac[6];
   char ip_str[16];
   char gw_str[16];
   char dns_str[16];
@@ -26,3 +27,4 @@ cal_table_t *storage_cal(void);
 net_config_t *storage_net(void);
 uint8_t storage_brightness_get(void);
 void storage_brightness_set(uint8_t v);
+const net_config_t *get_default_net_config(void);

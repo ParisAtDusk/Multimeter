@@ -26,6 +26,7 @@
  * equal AD7175_CRC_CHECK_CODE (0xF3).
  */
 
+#include <stddef.h>
 #define AD7175_INIT /* Instantiate the register table here */
 
 #include "AD7175.h"
@@ -638,4 +639,210 @@ ad7175_err_t ad7175_set_reference_source(ad7175_t *dev,
   /* Save locally and write to hardware */
   ad7175_regs[setup_idx].value = reg_val;
   return ad7175_write_reg(dev, setup_idx);
+}
+
+/* Internal temperature */
+static ad7175_err_t temp_setup_channel(ad7175_t *dev) {
+  ad7175_err_t ret;
+
+  /*
+   * Bit12 (BI_UNIPOLAR) = 0  -> bipolar
+   * Bit11 (REFBUF_P)    = 1
+   * Bit10 (REFBUF_N)    = 1
+   * Bit9  (AINBUF_P)    = 0
+   * Bit8  (AINBUF_N)    = 0
+   * Bits[5:4] REF_SEL   = 0x2 (REF_INT) -> bits [5:4] = 10b → 0x20
+   *
+   * 0x0C00 | 0x0020 = 0x0C20
+   */
+  ad7175_regs[REG_SETUPCON0].value =
+      SETUPCON_REFBUF_P | SETUPCON_REFBUF_N | SETUPCON_REF_SEL(REF_INT);
+  ret = ad7175_write_reg(dev, REG_SETUPCON0);
+  if (ret != AD7175_OK)
+    return ret;
+
+  /*
+   * CH0: enable, setup 0, AINPOS = TEMP_SENSOR_P, AINNEG = TEMP_SENSOR_N
+   *
+   * Bit15 (CH_EN) = 1
+   * Bits[14:12] SETUP_SEL = 0
+   * Bits[9:5]  AINPOS = 0x11 (TEMP_SENSOR_P)
+   * Bits[4:0]  AINNEG = 0x12 (TEMP_SENSOR_N)
+   */
+  ad7175_regs[REG_CH0].value = CH_EN | CH_SETUP_SEL(0) |
+                               CH_AINPOS(TEMP_SENSOR_P) |
+                               CH_AINNEG(TEMP_SENSOR_N);
+  ret = ad7175_write_reg(dev, REG_CH0);
+
+  return ret;
+}
+
+#define VREF_INT_UV 2500000L
+#define TEMP_SENS_UV_PER_K 477L
+#define ADC_BIPOLAR_HALFSCALE 8388608L
+#define KELVIN_OFFSET_MDEGC 273150L
+#define CAL_DRDY_TIMEOUT 50000U
+
+/**
+ * @brief Convert 24 bit reading into milli°C.
+ *
+ *  (bipolar, Vref = 2.5 V, 477 µV/K):
+ *
+ *   V [µV] = code × Vref[µV] / 2^23
+ *   T [K]  = V / 477
+ *   T [°C] = T[K] − 273.15
+ *
+ *   T_mdegC = (code × VREF_INT_UV × 1000LL)
+ *             / (TEMP_SENS_UV_PER_K × ADC_BIPOLAR_HALFSCALE)
+ *           − KELVIN_OFFSET_MDEGC
+ *
+ * @param raw_code  Raw ADC value
+ * @return Temperature in milli°C (25000 = 25.000 °C).
+ */
+static int32_t temp_code_to_mdegC(int32_t raw_code) {
+  /*
+   * Nominator            code × Vref_uV × 1000
+   * Denominator          477 × 8388608
+   */
+  int64_t numerator = (int64_t)raw_code * VREF_INT_UV * 1000LL;
+  int64_t denominator = (int64_t)TEMP_SENS_UV_PER_K * ADC_BIPOLAR_HALFSCALE;
+
+  return (int32_t)(numerator / denominator) - KELVIN_OFFSET_MDEGC;
+}
+
+static ad7175_err_t temp_acquire(ad7175_t *dev, int32_t saved_adcmode,
+                                 int32_t *raw_code) {
+  ad7175_err_t ret;
+  int32_t dummy;
+
+  ad7175_regs[REG_ADC_MODE].value =
+      (saved_adcmode & ~ADCMODE_MODE(0x7)) | ADCMODE_MODE(ADCMODE_CONTINUOUS);
+  ret = ad7175_write_reg(dev, REG_ADC_MODE);
+  if (ret != AD7175_OK)
+    return ret;
+
+  // Discard first reading after mode change
+  ret = ad7175_wait_for_ready(dev, CAL_DRDY_TIMEOUT);
+  if (ret != AD7175_OK)
+    return ret;
+
+  ret = ad7175_read_data(dev, &dummy);
+  if (ret != AD7175_OK)
+    return ret;
+  ret = ad7175_wait_for_ready(dev, CAL_DRDY_TIMEOUT);
+  if (ret != AD7175_OK)
+    return ret;
+
+  return ad7175_read_data(dev, raw_code);
+}
+
+static ad7175_err_t temp_restore_regs(ad7175_t *dev, int32_t saved_ch0,
+                                      int32_t saved_setupcon0,
+                                      int32_t saved_adcmode) {
+  ad7175_err_t ret = AD7175_OK;
+  ad7175_err_t r;
+
+  ad7175_regs[REG_CH0].value = saved_ch0;
+  r = ad7175_write_reg(dev, REG_CH0);
+  if (ret == AD7175_OK)
+    ret = r;
+
+  ad7175_regs[REG_SETUPCON0].value = saved_setupcon0;
+  r = ad7175_write_reg(dev, REG_SETUPCON0);
+  if (ret == AD7175_OK)
+    ret = r;
+
+  ad7175_regs[REG_ADC_MODE].value =
+      (saved_adcmode & ~ADCMODE_MODE(0x7)) | ADCMODE_MODE(ADCMODE_CONTINUOUS);
+  r = ad7175_write_reg(dev, REG_ADC_MODE);
+  if (ret == AD7175_OK)
+    ret = r;
+
+  return ret;
+}
+
+ad7175_err_t ad7175_read_temperature(ad7175_t *dev, int32_t *temp_mdegC) {
+  ad7175_err_t ret;
+  int32_t saved_ch0;
+  int32_t saved_setupcon0;
+  int32_t saved_adcmode;
+  int32_t raw_code;
+
+  if (!dev || !temp_mdegC)
+    return AD7175_ERR_PARAM;
+
+  ret = ad7175_read_reg(dev, REG_CH0);
+  if (ret != AD7175_OK)
+    return ret;
+  saved_ch0 = ad7175_regs[REG_CH0].value;
+
+  ret = ad7175_read_reg(dev, REG_SETUPCON0);
+  if (ret != AD7175_OK)
+    return ret;
+  saved_setupcon0 = ad7175_regs[REG_SETUPCON0].value;
+
+  ret = ad7175_read_reg(dev, REG_ADC_MODE);
+  if (ret != AD7175_OK)
+    return ret;
+  saved_adcmode = ad7175_regs[REG_ADC_MODE].value;
+
+  ret = temp_setup_channel(dev);
+  if (ret == AD7175_OK)
+    ret = temp_acquire(dev, saved_adcmode, &raw_code);
+  if (ret == AD7175_OK)
+    *temp_mdegC = temp_code_to_mdegC(raw_code);
+
+  {
+    ad7175_err_t r =
+        temp_restore_regs(dev, saved_ch0, saved_setupcon0, saved_adcmode);
+    if (ret == AD7175_OK)
+      ret = r;
+  }
+
+  // Discard first reading after mode change
+  ret = ad7175_wait_for_ready(dev, CAL_DRDY_TIMEOUT);
+  if (ret != AD7175_OK)
+    return ret;
+
+  int32_t dummy;
+  ret = ad7175_read_data(dev, &dummy);
+  if (ret != AD7175_OK)
+    return ret;
+  return ret;
+}
+
+static ad7175_err_t run_calibration_mode(ad7175_t *dev, adcmode_mode_t mode) {
+  ad7175_err_t ret;
+  int32_t saved;
+
+  ret = ad7175_read_reg(dev, REG_ADC_MODE);
+  if (ret != AD7175_OK)
+    return ret;
+  saved = ad7175_regs[REG_ADC_MODE].value;
+
+  ad7175_regs[REG_ADC_MODE].value =
+      (saved & ~ADCMODE_MODE(0x7)) | ADCMODE_MODE(mode);
+  ret = ad7175_write_reg(dev, REG_ADC_MODE);
+  if (ret != AD7175_OK)
+    return ret;
+
+  ret = ad7175_wait_for_ready(dev, CAL_DRDY_TIMEOUT);
+  if (ret != AD7175_OK)
+    return ret;
+
+  ad7175_regs[REG_ADC_MODE].value =
+      (saved & ~ADCMODE_MODE(0x7)) | ADCMODE_MODE(ADCMODE_CONTINUOUS);
+  return ad7175_write_reg(dev, REG_ADC_MODE);
+}
+
+// ad7175_err_t ad7175_calibrate_system_offset(ad7175_t *dev)
+// {
+//     if (!dev) return AD7175_ERR_PARAM;
+//     return run_calibration_mode(dev, ADCMODE_CAL_SYS_OFF);
+// }
+
+ad7175_err_t ad7175_calibrate_internal_offset(ad7175_t *dev) {
+  if (!dev)
+    return AD7175_ERR_PARAM;
+  return run_calibration_mode(dev, ADCMODE_CAL_INT_OFF);
 }

@@ -1,6 +1,7 @@
 // menu.h
 #pragma once
 #include "io.h"
+#include "storage.h"
 #include <stddef.h>
 
 #define MENU_STACK_DEPTH 5
@@ -20,6 +21,7 @@ typedef struct menu_ctx_s {
   } sel;
   double *edit_double;
   uint32_t *edit_integer;
+  net_config_t *local_net_cfg;
 } menu_ctx_t;
 
 void menu_enter(menu_ctx_t *ctx);

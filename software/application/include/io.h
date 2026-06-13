@@ -93,3 +93,5 @@ void SetSamplingRate(SamplingRate_t s);
 void DisableAllLeds();
 void SetLed(btn_led_t led, led_state_t state);
 void SaveSettings();
+int32_t ReadADCTemperature();
+void CalibrateADCOffset();

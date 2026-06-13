@@ -2,7 +2,7 @@ import socket
 import time
 import matplotlib.pyplot as plt
 
-HOST = "192.168.1.100"
+HOST = "192.168.18.60"
 PORT = 5025
 
 
@@ -21,8 +21,8 @@ def sample_voltage(duration_s=60, interval_s=1):
 
     with socket.create_connection((HOST, PORT), timeout=5) as sock:
         # Configure measurement
-        scpi_write(sock, 'sens:func "DIOD"')
-        # scpi_write(sock, "sens:res:rang 200")
+        scpi_write(sock, 'sens:func "VOLT:DC"')
+        scpi_write(sock, "sens:volt:rang 2.5")
 
         start = time.time()
 

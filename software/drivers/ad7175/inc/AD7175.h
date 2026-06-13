@@ -251,4 +251,7 @@ ad7175_err_t ad7175_set_50_60hz_rejection(ad7175_t *dev,
 ad7175_err_t ad7175_set_ain_buffers(ad7175_t *dev, ad7175_reg_idx_t setup_idx,
                                     bool enable);
 
+ad7175_err_t ad7175_read_temperature(ad7175_t *dev, int32_t *temp_mdegC);
+
+ad7175_err_t ad7175_calibrate_internal_offset(ad7175_t *dev);
 #endif /* AD7175_H */

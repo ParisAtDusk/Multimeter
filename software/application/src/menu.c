@@ -31,6 +31,15 @@ static void show(const char *msg) {
   DisplayFrameEnqueue(&f);
 }
 
+static void show_save() {
+  DisplayFrame_t f = {
+      .type = DISP_FRAME_MESSAGE,
+      .message.duration_ms = 2000,
+      .message.msg = "SAVED",
+  };
+  DisplayFrameEnqueue(&f);
+}
+
 // Finds the dot position in the formatted string and adjusts blinking index
 static void show_blink_double(double number, int double_pos) {
   char buf[32];
@@ -117,8 +126,11 @@ static bool menu_main_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
       menu_push(ctx, menu_brightness_handler);
       break;
     case MAIN_SAVE:
+        if(ctx->local_net_cfg->dhcp == false){
+            *storage_net() = *ctx->local_net_cfg;
+          }
         SaveSettings();
-        show("SAVED");
+        show_save();
         return true;
     break;
     case MAIN_EXIT:
@@ -142,7 +154,6 @@ typedef enum {
   NET_GATEWAY,
   NET_DNS,
   NET_SUBNET,
-  // NET_SAVE,
   NET_BACK,
   NET_ITEM_COUNT,
 } net_item_t;
@@ -150,7 +161,7 @@ typedef enum {
 static int s_net_cur = 0;
 
 static bool menu_network_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
-    net_config_t *net = storage_net();
+    net_config_t *net = ctx->local_net_cfg;
     bool readonly = net->dhcp && s_net_cur >= NET_IP && s_net_cur <= NET_SUBNET;
 
     switch (btn_ev->button) {
@@ -171,7 +182,6 @@ static bool menu_network_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
         case NET_GATEWAY: ip_edit_enter(ctx, net->gw_str,     menu_gw_handler);     break;
         case NET_DNS:     ip_edit_enter(ctx, net->dns_str,    menu_dns_handler);    break;
         case NET_SUBNET:  ip_edit_enter(ctx, net->subnet_str, menu_subnet_handler); break;
-        // case NET_SAVE:    storage_save(); show("SAVED"); return true;
         case NET_BACK:    return true;
         }
         break;
@@ -187,7 +197,6 @@ static bool menu_network_handler(menu_ctx_t *ctx, btn_event_t *btn_ev) {
     case NET_GATEWAY: snprintf(buf, sizeof(buf), "GW:%s",    net->gw_str);                         break;
     case NET_DNS:     snprintf(buf, sizeof(buf), "DNS:%s",        net->dns_str);                        break;
     case NET_SUBNET:  snprintf(buf, sizeof(buf), "SUB:%s",    net->subnet_str);                     break;
-    // case NET_SAVE:    snprintf(buf, sizeof(buf), "SAVE");  break;
     case NET_BACK:    snprintf(buf, sizeof(buf), "BACK");  break;
     }
     show(buf);

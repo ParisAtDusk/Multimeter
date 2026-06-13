@@ -4,6 +4,7 @@
 
 /* ---- I2C ---- */
 #define HW_I2C_INST         i2c1
+#define HW_I2C_DEVS         2     // 2 I2C devices
 #define HW_I2C_SCL          27u
 #define HW_I2C_SDA          26u
 

@@ -8,10 +8,12 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/types.h>
 
 #include "AD7175.h"
 #include "AD7175_regs.h"
+#include "dhcp.h"
 #include "hal.h"
 #include "hardware/i2c.h"
 #include "hardware/spi.h"
@@ -22,6 +24,8 @@
 #include "pico/stdlib.h"
 #include "platform.h"
 #include "rp2040_spi.h"
+#include "socket.h"
+#include "storage.h"
 #include "tca9535.h"
 #include "wizchip_conf.h"
 #include "wizchip_spi.h"
@@ -30,6 +34,8 @@ static max7219_t g_display;
 static pcf8574_t g_pcf_expander;
 static tca9535_t g_tca_expander;
 static ad7175_t adc = {0};
+
+#define DHCP_SOCKET 7
 
 static const rp2040_spi_config_t spi_disp_cfg = {
     .spi_inst_index = EXT_SPI_INST,
@@ -112,14 +118,17 @@ static void init_i2c(void) {
   gpio_pull_up(HW_I2C_SCL);
 }
 
-static void scan_i2c(void) {
-  // return; // TODO: Detect I2C hang and reset controller
+static void scan_i2c(uint8_t *devs, size_t max_devs) {
+  // return; // TODO: tca9535_set_directiont I2C hang and reset controller
   uint8_t buf;
   int found = 0;
   for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
+    if (found >= max_devs) {
+      break;
+    }
     if (i2c_read_blocking(HW_I2C_INST, addr, &buf, 1, false) >= 0) {
       DEBUG("Found: 0x%02X\n", addr);
-      found++;
+      devs[found++] = addr;
     }
   }
   DEBUG(found ? "Found %d devices\n" : "No devices found\n", found);
@@ -127,24 +136,151 @@ static void scan_i2c(void) {
 
 /* ── Ethernet ───────────────────────────────────────────────────────────── */
 
-static wiz_NetInfo g_net_info = {
-    .mac = {0x00, 0x08, 0xDC, 0xAB, 0xCD, 0xEF},
-    .ip = {192, 168, 1, 100},
-    .sn = {255, 255, 255, 0},
-    .gw = {192, 168, 1, 1},
-    .dns = {8, 8, 8, 8},
-    .dhcp = NETINFO_STATIC,
-};
+static wiz_NetInfo g_wiz_info = {0};
+static bool s_eth_initialized = false;
+static uint8_t s_dhcp_buffer[1024];
+static bool s_dhcp_running = false;
+
+static void dhcp_ip_assign_cb(void) {
+  getIPfromDHCP(g_wiz_info.ip);
+  getGWfromDHCP(g_wiz_info.gw);
+  getSNfromDHCP(g_wiz_info.sn);
+  getDNSfromDHCP(g_wiz_info.dns);
+  ctlnetwork(CN_SET_NETINFO, &g_wiz_info);
+  LOG("DHCP assigned: %d.%d.%d.%d\n", g_wiz_info.ip[0], g_wiz_info.ip[1],
+      g_wiz_info.ip[2], g_wiz_info.ip[3]);
+}
+
+static void dhcp_ip_update_cb(void) {
+  for (int sn = 0; sn < _WIZCHIP_SOCK_NUM_; sn++) {
+    if (getSn_SR(sn) != SOCK_CLOSED) {
+      close(sn);
+    }
+  }
+  dhcp_ip_assign_cb();
+}
+
+static void dhcp_ip_conflict_cb(void) { LOG("DHCP IP conflict!\n"); }
+
+void platform_net_dhcp_start(void) {
+  if (s_dhcp_running)
+    return;
+
+  DHCP_init(DHCP_SOCKET, s_dhcp_buffer);
+  reg_dhcp_cbfunc(dhcp_ip_assign_cb, dhcp_ip_update_cb, dhcp_ip_conflict_cb);
+  s_dhcp_running = true;
+}
+
+void platform_net_dhcp_stop(void) {
+  if (!s_dhcp_running)
+    return;
+  DHCP_stop();
+  s_dhcp_running = false;
+}
+
+bool platform_net_dhcp_is_running(void) { return s_dhcp_running; }
+
+void platform_net_dhcp_poll(void) {
+  if (!s_dhcp_running)
+    return;
+
+  DHCP_time_handler();
+  uint8_t ret = DHCP_run();
+
+  switch (ret) {
+  case DHCP_IP_ASSIGN:
+  case DHCP_IP_CHANGED:
+  case DHCP_IP_LEASED:
+    break;
+  case DHCP_FAILED:
+    LOG("DHCP failed, retrying...\n");
+    break;
+  default:
+    break;
+  }
+}
+
+static bool parse_ip(const char *str, uint8_t out[4]) {
+  int a, b, c, d;
+  if (sscanf(str, "%d.%d.%d.%d", &a, &b, &c, &d) != 4)
+    return false;
+  if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 ||
+      d > 255)
+    return false;
+  out[0] = (uint8_t)a;
+  out[1] = (uint8_t)b;
+  out[2] = (uint8_t)c;
+  out[3] = (uint8_t)d;
+  return true;
+}
+
+static void ip_to_str(const uint8_t ip[4], char *buf, size_t len) {
+  snprintf(buf, len, "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
+}
+
+bool platform_net_get_current_config(net_config_t *out) {
+  if (out == NULL)
+    return false;
+
+  wiz_NetInfo info;
+  if (!platform_net_get_info(&info))
+    return false;
+
+  memcpy(out->mac, info.mac, 6);
+  ip_to_str(info.ip, out->ip_str, sizeof(out->ip_str));
+  ip_to_str(info.gw, out->gw_str, sizeof(out->gw_str));
+  ip_to_str(info.sn, out->subnet_str, sizeof(out->subnet_str));
+  ip_to_str(info.dns, out->dns_str, sizeof(out->dns_str));
+  out->dhcp = (info.dhcp == NETINFO_DHCP);
+
+  return true;
+}
+
+static bool net_config_to_wiz(const net_config_t *cfg, wiz_NetInfo *out) {
+  if (cfg == NULL || out == NULL)
+    return false;
+
+  wiz_NetInfo info = {0};
+  memcpy(info.mac, cfg->mac, 6);
+
+  if (cfg->dhcp) {
+    info.dhcp = NETINFO_DHCP;
+    memset(info.ip, 0, 4);
+    memset(info.gw, 0, 4);
+    memset(info.sn, 0, 4);
+  } else {
+    info.dhcp = NETINFO_STATIC;
+    if (!parse_ip(cfg->ip_str, info.ip))
+      return false;
+    if (!parse_ip(cfg->gw_str, info.gw))
+      return false;
+    if (!parse_ip(cfg->subnet_str, info.sn))
+      return false;
+  }
+
+  if (!parse_ip(cfg->dns_str, info.dns))
+    return false;
+
+  *out = info;
+  return true;
+}
 
 static void ethernet_init(void) {
+  const net_config_t *cfg = storage_net();
+
+  if (!net_config_to_wiz(cfg, &g_wiz_info)) {
+    LOG("Invalid net config in storage, falling back to defaults\n");
+    g_wiz_info.dhcp = NETINFO_STATIC;
+    net_config_to_wiz(get_default_net_config(), &g_wiz_info);
+  }
+
   wizchip_spi_initialize();
   wizchip_reset();
   wizchip_cris_initialize();
   wizchip_initialize();
-  network_initialize(g_net_info);
-  print_network_information(g_net_info);
-
-  ctlnetwork(CN_SET_NETINFO, &g_net_info);
+  network_initialize(g_wiz_info);
+  print_network_information(g_wiz_info);
+  ctlnetwork(CN_SET_NETINFO, &g_wiz_info);
 
   wiz_NetInfo check;
   ctlnetwork(CN_GET_NETINFO, &check);
@@ -156,6 +292,73 @@ static void ethernet_init(void) {
   ctlwizchip(CW_GET_PHYLINK, &link);
   LOG("LINK=%d SR0=%02X\n", link, getSn_SR(0));
   sleep_ms(500);
+
+  s_eth_initialized = true;
+  if (g_wiz_info.dhcp == NETINFO_DHCP) {
+    platform_net_dhcp_start();
+  }
+}
+
+bool platform_net_set_config(const net_config_t *cfg) {
+  if (cfg == NULL)
+    return false;
+
+  wiz_NetInfo new_info;
+  if (!net_config_to_wiz(cfg, &new_info))
+    return false;
+
+  bool dhcp_was_running = s_dhcp_running;
+  bool dhcp_should_run = cfg->dhcp;
+
+  g_wiz_info = new_info;
+
+  if (s_eth_initialized) {
+    if (dhcp_was_running) {
+      platform_net_dhcp_stop();
+    }
+
+    for (int sn = 0; sn < _WIZCHIP_SOCK_NUM_; sn++) {
+      if (getSn_SR(sn) != SOCK_CLOSED) {
+        close(sn);
+      }
+    }
+
+    ctlnetwork(CN_SET_NETINFO, &g_wiz_info);
+
+    if (dhcp_should_run) {
+      platform_net_dhcp_start();
+    } else {
+      wiz_NetInfo check;
+      ctlnetwork(CN_GET_NETINFO, &check);
+      LOG("Net config updated (static), IP: %d.%d.%d.%d\n", check.ip[0],
+          check.ip[1], check.ip[2], check.ip[3]);
+    }
+  }
+
+  return true;
+}
+
+bool platform_net_get_info(wiz_NetInfo *out_info) {
+  if (out_info == NULL)
+    return false;
+  if (!s_eth_initialized)
+    return false;
+
+  ctlnetwork(CN_GET_NETINFO, out_info);
+  return true;
+}
+
+bool platform_net_get_ip_str(char *buf, size_t buf_len) {
+  if (buf == NULL || buf_len < 16)
+    return false; // "255.255.255.255\0"
+
+  wiz_NetInfo info;
+  if (!platform_net_get_info(&info))
+    return false;
+
+  snprintf(buf, buf_len, "%d.%d.%d.%d", info.ip[0], info.ip[1], info.ip[2],
+           info.ip[3]);
+  return true;
 }
 
 /* ── LED / button ───────────────────────────────────────────────────────── */
@@ -177,6 +380,38 @@ void platform_disable_all_leds(void) {
                     1);
   tca9535_write_pin(&g_tca_expander, TCA_PORT(TCA_LED_1), TCA_PIN(TCA_LED_1),
                     1);
+}
+
+static void platform_enable_all_leds(void) {
+  pcf8574_write_port(&g_pcf_expander, 0x00);
+  tca9535_write_pin(&g_tca_expander, TCA_PORT(TCA_LED_0), TCA_PIN(TCA_LED_0),
+                    0);
+  tca9535_write_pin(&g_tca_expander, TCA_PORT(TCA_LED_1), TCA_PIN(TCA_LED_1),
+                    0);
+}
+
+void platform_leds_read_raw(bool *states) {
+  uint8_t pcf_port = 0u;
+  uint8_t tca_port[2] = {0u, 0u};
+
+  pcf8574_read_port(&g_pcf_expander, &pcf_port);
+  tca9535_read_port(&g_tca_expander, 0, &tca_port[0]);
+  tca9535_read_port(&g_tca_expander, 1, &tca_port[1]);
+
+  for (size_t i = 0; i < LED_COUNT; i++) {
+    const led_map_t *m = &LED_MAP[i];
+
+    uint8_t raw;
+
+    if (m->exp == EXP_PCF) {
+      raw = (pcf_port >> m->pin) & 0x01u;
+    } else {
+      raw = (tca_port[TCA_PORT(m->pin)] >> TCA_PIN(m->pin)) & 0x01u;
+    }
+
+    bool on = m->active_low ? !raw : raw;
+    states[i] = on;
+  }
 }
 
 void platform_buttons_read_raw(btn_state_t *states) {
@@ -238,6 +473,52 @@ static bool platform_drdy_is_low(void) {
   bool is_low = !gpio_get(EXT_PIN_MISO);
   _adc_cs_deselect();
   return is_low;
+}
+
+typedef enum {
+  RES_UNKNOWN = -1,
+  RES_OK = 0,
+  RES_BTN_ERR,
+  RES_LED_ERR,
+  RES_I2C_ERR,
+} Error_t;
+
+static Error_t startup_tests() {
+  Error_t ret = RES_OK;
+  btn_state_t btn_states[BTN_COUNT];
+  bool led_states[LED_COUNT];
+
+#define dev_arr_size 16
+
+  uint8_t devs[dev_arr_size] = {0};
+  scan_i2c(devs, dev_arr_size);
+  for (size_t i = 0; i < HW_I2C_DEVS; i++) {
+    if (devs[i] != 0) {
+      if (devs[i] != HW_PCF8574_ADDR && devs[i] != HW_TCA9535_ADDR) {
+        ret = RES_I2C_ERR;
+      }
+    }
+  }
+
+  sleep_ms(100);
+  platform_enable_all_leds();
+  sleep_ms(500);
+  platform_buttons_read_raw(btn_states);
+  platform_leds_read_raw(led_states);
+  for (size_t i = 0; i < BTN_COUNT; i++) {
+    if (btn_states[i] == BTN_PRESSED) {
+      LOG("ERR: BTN PRESSED AT STARTUP");
+      ret = RES_BTN_ERR;
+    }
+  }
+  for (size_t i = 0; i < LED_COUNT; i++) {
+    if (!led_states[i]) {
+      LOG("ERR: LED NOT LIT");
+      ret = RES_LED_ERR;
+    }
+  }
+  platform_disable_all_leds();
+  return ret;
 }
 
 static ad7175_err_t platform_spi_transfer(const uint8_t *tx_buf,
@@ -388,7 +669,6 @@ static void platform_peripherals_init(void) {
   gpio_put(BUZZER_PIN, 0);
 
   init_i2c();
-  scan_i2c();
 
   /* PCF8574 */
   pcf8574_transport_t pcf_transport = {
@@ -429,6 +709,28 @@ static void platform_peripherals_init(void) {
   adc_init();
 
   ethernet_init();
+
+  Error_t r = startup_tests();
+
+  if (r != RES_OK) {
+    switch (r) {
+    case RES_OK:
+      break;
+    case RES_BTN_ERR:
+      DISPLAY("ERR BTN");
+      break;
+    case RES_LED_ERR:
+      DISPLAY("ERR LED");
+      break;
+    case RES_I2C_ERR:
+      DISPLAY("I2C ADDR ERR");
+      break;
+    default:
+      DISPLAY("ERR UNKNOWN");
+      break;
+    }
+    sleep_ms(2000);
+  }
 }
 
 void platform_set_display_brightness(uint8_t brightness) {
@@ -445,10 +747,31 @@ void platform_init(void) {
     sleep_ms(10);
     usb_wait += 10;
   }
-
+  storage_load();
   platform_peripherals_init();
 
   return;
+}
+
+int32_t platform_read_adc_temp() {
+
+  ad7175_err_t err;
+  int32_t temp_mdegC;
+  err = ad7175_read_temperature(&adc, &temp_mdegC);
+
+  if (err != AD7175_OK) {
+    LOG("ERROR READING ADC TEMPERATURE");
+  }
+
+  return temp_mdegC;
+}
+
+void platform_adc_cal_offset() {
+  ad7175_err_t err;
+  err = ad7175_calibrate_internal_offset(&adc);
+  if (err != AD7175_OK) {
+    LOG("ERROR READING ADC TEMPERATURE");
+  }
 }
 
 static int64_t RelayAlarmCallback(alarm_id_t id, void *user_data) {

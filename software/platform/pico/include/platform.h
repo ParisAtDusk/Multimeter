@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #include "hardware_defs.h"
+#include "storage.h"
+#include "wizchip_conf.h"
 
 #define BTN_QUEUE_LEN 8
 
@@ -95,3 +97,13 @@ int32_t platform_adc_read_raw(void);
 void platform_set_display_brightness(uint8_t brightness);
 void platform_buzzer(bool en);
 void platform_set_sampling_rate(size_t rate);
+int32_t platform_read_adc_temp();
+void platform_adc_cal_offset();
+
+void platform_net_dhcp_start(void);
+void platform_net_dhcp_stop(void);
+bool platform_net_dhcp_is_running(void);
+void platform_net_dhcp_poll(void);
+bool platform_net_set_config(const net_config_t *cfg);
+bool platform_net_get_info(wiz_NetInfo *out_info);
+bool platform_net_get_current_config(net_config_t *out);

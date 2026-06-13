@@ -71,7 +71,6 @@ int main(void) {
 
   ioInit();
   initTaskMutexes();
-  storage_load();
 
   ret = xTaskCreate(vTaskUpdateLeds, "leds", 1024, NULL, 5, NULL);
   LOG("leds: %d\n", ret);

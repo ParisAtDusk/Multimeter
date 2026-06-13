@@ -10,6 +10,7 @@
 static persistent_storage_t g_storage;
 
 static const net_config_t s_net_default = {
+    .mac = {0x00, 0x08, 0xDC, 0xAB, 0xCD, 0xEF},
     .ip_str = "192.168.1.100",
     .gw_str = "192.168.1.1",
     .dns_str = "8.8.8.8",
@@ -21,14 +22,14 @@ static const net_config_t s_net_default = {
 
 static const cal_table_t s_cal_default = {
   .voltage_dc = {
-    {.gain = 0.10013187,       .offset = 0.00030},     // 250mV
-    {.gain = 1.01050198,  .offset = -0.00042}, // 2.5V
-    {.gain = 4.58557861,    .offset = -0.0006},   // 10V
-    {.gain = 10.33897793,   .offset = -0.00095},   // 25V
-    {.gain = 303.63529722,     .offset = -0.017},      // 750V
+    {.gain = 0.10013187,       .offset = 0.000292},     // 250mV
+    {.gain = 1.01050198,  .offset = -0.000365}, // 2.5V
+    {.gain = 4.58557861,    .offset = -0.0004},   // 10V
+    {.gain = 10.33897793,   .offset = -0.0004},   // 25V
+    {.gain = 303.63529722,     .offset = -0.003},      // 750V
   },
   .voltage_ac = {
-    {.gain = 0.1, .offset = 0.0057},            // 250mVAC
+    {.gain = 0.1, .offset = 0.0385},            // 250mVAC
     {.gain = 1.0, .offset = 0.0063},            // 2.5VAC
     {.gain = 4.0, .offset = 0.0045},            // 10VAC
     {.gain = 10.54931528, .offset = 0.0688},    // 25VAC
@@ -49,8 +50,8 @@ static const cal_table_t s_cal_default = {
   },
   .res_4W_vin  = {.gain = 1000.0, .offset = 0.0},
   .current_dc = {
-    {.gain = 0.00010119, .offset = 0.00000000013},     // 250uA range
-    {.gain = 0.04223148, .offset = 0.0000004},     // 100mA range 
+    {.gain = 0.000502060, .offset = 0.00000000022},     // 250uA range
+    {.gain = 0.212875506, .offset = 0.0000119},     // 100mA range 
     {.gain = 0.99793429, .offset = 0.0016},  // DC 25A range
   },
   .current_ac = {
@@ -105,3 +106,4 @@ cal_table_t *storage_cal(void) { return &g_storage.cal; }
 net_config_t *storage_net(void) { return &g_storage.net; }
 uint8_t storage_brightness_get(void) { return g_storage.brightness; }
 void storage_brightness_set(uint8_t v) { g_storage.brightness = v; }
+const net_config_t *get_default_net_config(void) { return &s_net_default; }
