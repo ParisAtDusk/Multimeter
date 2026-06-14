@@ -87,7 +87,7 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
 
   // int resol = 0;
 
-  // TODO: Fix 4W measurement
+  // FIX: Fix 4W measurement
 
   // clang-format off
   static const res_fmt_t s_vol_fmt[] = {
