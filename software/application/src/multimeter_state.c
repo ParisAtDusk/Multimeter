@@ -85,10 +85,6 @@ typedef struct {
 static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
                           char *primary, char *unit) {
 
-  // int resol = 0;
-
-  // FIX: Fix 4W measurement
-
   // clang-format off
   static const res_fmt_t s_vol_fmt[] = {
     [VRange_250m] = {1e3,  3,"mV"},
@@ -131,8 +127,10 @@ static void format_result(const MeasurementConfig_t *c, const MeasResult_t *r,
     snprintf(unit, 8, "%s", (c->waveform == DC) ? f->unit : "AAC");
     }
     break;
-  case Meas_4W:
-    snprintf(unit, 8, "mOhm");
+  case Meas_4W:{
+    snprintf(primary, 16, "%.*f", 2, r->value * 1e6);
+    snprintf(unit, 8, "%s", "mohm");
+    }
     break;
   default:
     snprintf(unit, 8, "?");
@@ -179,6 +177,9 @@ static void ComputeResult(const MeasurementConfig_t *c, MeasResult_t *r,
         1e9;
     if (r->value < 0.0)
       r->value = 0.0;
+    break;
+  case Meas_4W:
+      r->value = (v_cal /( get_calibrated_current(c->cal.resistance.resistance_range)));
     break;
   default:
     r->value = v_cal;
@@ -434,6 +435,8 @@ static void config_init_cal(MeasurementConfig_t *c) {
   case Meas_Ohms:
     break;
   case Meas_4W:
+    c->cal.voltage.voltage_range = CONT_VOLTAGE_RANGE;
+    c->cal.resistance.resistance_range = CONT_RES_RANGE;
     break;
   case Meas_Current:
     break;

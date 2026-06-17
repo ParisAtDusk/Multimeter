@@ -269,6 +269,43 @@ void vTaskDisplay(void *arg) {
   }
 }
 
+typedef struct {
+    int32_t level;
+    int32_t trend;
+    uint8_t a_shift;   // alpha = 1/2^a_shift
+    uint8_t b_shift;   // beta  = 1/2^b_shift
+    uint8_t initialized;
+} HoltLinearShift;
+
+int32_t holt_update_shift(HoltLinearShift *h, int32_t x)
+{
+    if (!h->initialized) {
+        h->level = x;
+        h->trend = 0;
+        h->initialized = 1;
+        return x;
+    }
+
+    int32_t prev_level = h->level;
+
+    // Prediction
+    int32_t predicted = h->level + h->trend;
+
+    // Level update
+    h->level = predicted + ((x - predicted) >> h->a_shift);
+
+    // Trend update
+    int32_t new_trend = (h->level - prev_level) >> h->b_shift;
+
+    h->trend = h->trend + ((new_trend - h->trend) >> h->b_shift);
+    return h->level;
+}
+
+int32_t holt_forecast(HoltLinearShift *h, int32_t steps)
+{
+    return h->level + h->trend * steps;
+}
+
 /* ── vTaskADC ────────────────────────────────────────────────────────────── */
 
 void vTaskADC(void *arg) {
@@ -283,6 +320,12 @@ void vTaskADC(void *arg) {
 
   CalibrateADCOffset();
 
+   HoltLinearShift filter = {
+        .a_shift = 3,   // alpha = 1/8
+        .b_shift = 4,   // beta  = 1/16
+        .initialized = 0
+    };
+
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
@@ -293,13 +336,32 @@ void vTaskADC(void *arg) {
     io_spi_release();
 
     if (!iir_init) {
-      iir_state = (int64_t)raw << 8;
-      iir_init = true;
+        iir_state = (int64_t)raw << 8;
+        iir_init = true;
     }
 
-    iir_state = 10 * (int64_t)raw + 246 * (iir_state >> 8);
-
     int32_t filtered = (int32_t)(iir_state >> 8);
+    int32_t y = holt_update_shift(&filter, raw);
+
+    int32_t err = raw - filtered;
+    if (err < 0)
+        err = -err;
+
+    int32_t A;
+
+    if (err > 2000)
+        A = 64;
+    else if (err > 1000)
+        A = 16;
+    else
+        A = 2;
+
+    iir_state = (int64_t)A * raw +
+                (int64_t)(256 - A) * filtered;
+
+    // filtered = (int32_t)(iir_state >> 8);
+    
+    filtered = (A == 2) ? (int32_t)(iir_state >> 8) : y;
 
     if (uxQueueSpacesAvailable(s_adc_queue) == 0) {
       int32_t discard;
