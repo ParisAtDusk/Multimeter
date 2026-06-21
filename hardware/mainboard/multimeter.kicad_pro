@@ -2061,7 +2061,7 @@
         "uuid": "d4778974-3b46-438c-859b-0a574914c3ba"
       }
     ],
-    "used_designators": "R145-147,U21,J14-16,C179-182,SW1",
+    "used_designators": "SW1,C179-182,J14-16,U21,R145-147",
     "variants": []
   },
   "sheets": [

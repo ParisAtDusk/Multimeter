@@ -7090,7 +7090,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp yes)
+		(dnp no)
 		(uuid "1ae2dc00-db66-4932-ad58-a268233ca741")
 		(property "Reference" "Y1"
 			(at 167.132 208.28 0)
@@ -7658,7 +7658,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp yes)
+		(dnp no)
 		(uuid "32b84b0d-75bd-487c-b557-352595613d6d")
 		(property "Reference" "C63"
 			(at 163.83 214.6299 0)
@@ -10106,7 +10106,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp yes)
+		(dnp no)
 		(uuid "7c29781e-4435-4c26-9e27-9abb4e053b7f")
 		(property "Reference" "C62"
 			(at 143.51 214.6299 0)

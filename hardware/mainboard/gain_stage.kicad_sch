@@ -7841,7 +7841,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 100.33 175.2599 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9223,7 +9223,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "25R"
+		(property "Value" "2R4"
 			(at 100.33 185.4199 0)
 			(show_name no)
 			(do_not_autoplace no)

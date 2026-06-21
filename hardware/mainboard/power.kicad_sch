@@ -3418,17 +3418,6 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "Select footprints for L2 and L3"
-		(exclude_from_sim no)
-		(at 88.138 63.5 0)
-		(effects
-			(font
-				(size 2.54 2.54)
-				(color 255 0 2 1)
-			)
-		)
-		(uuid "e1081301-89f6-4cc5-9801-96b3c60eb2bd")
-	)
 	(junction
 		(at 139.7 85.09)
 		(diameter 0)
